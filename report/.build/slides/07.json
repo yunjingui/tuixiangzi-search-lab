@@ -1,0 +1,10 @@
+{"schema":"openai.presentation.layout/v5","unit":"px","slide":{"id":"sl/17yzdz","index":6,"layout":{"id":"ly/jalcjalk","name":"Blank"},"backgroundColor":"rgba(245,242,233,1)","position":{"left":0,"top":0,"width":1280,"height":720}},
+"elements":[
+{"id":"sh/z2l8b2h8","kind":"textbox","name":"slide-title","position":{"left":64,"top":45,"width":1152,"height":70},"text":"BFS 按移动步数逐层扩展","style":{"fontSize":42,"typeface":"Microsoft YaHei","color":"#173C36","bold":true,"alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/fydofy9c","kind":"textbox","name":"slide-number","position":{"left":1170,"top":673,"width":46,"height":24},"text":"07","style":{"fontSize":15,"typeface":"Microsoft YaHei","color":"#546C65","alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"im/l8b6xsbq","kind":"image","position":{"left":64,"top":165,"width":515,"height":440},"crop":{"left":0,"top":0,"right":0.4083333333333333,"bottom":0.13922155688622753},"fit":"contain","alt":"bfs-trace.png"},
+{"id":"sh/10v6hor2","kind":"textbox","name":"队首取出当前局面\n枚举合法后继并查重","position":{"left":635,"top":173,"width":570,"height":180},"text":"队首取出当前局面\n枚举合法后继并查重\n记录前驱，加入队尾","style":{"fontSize":30,"typeface":"Microsoft YaHei","color":"#173C36","alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/0zmp83ah","kind":"textbox","name":"更浅的局面先处理完","position":{"left":635,"top":397,"width":570,"height":52},"text":"更浅的局面先处理完","style":{"fontSize":32,"typeface":"Microsoft YaHei","color":"#116358","bold":true,"alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/n2xojy98","kind":"textbox","name":"首次取出通关状态时，\n所有更短的可能","position":{"left":635,"top":471,"width":570,"height":114},"text":"首次取出通关状态时，\n所有更短的可能均已检查。","style":{"fontSize":28,"typeface":"Microsoft YaHei","color":"#173C36","alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/2147atsn","kind":"textbox","name":"单位边权下最优。以状态图计，时间 O","position":{"left":64,"top":650,"width":1080,"height":38},"text":"单位边权下最优。以状态图计，时间 O(V+E)，空间 O(V)。","style":{"fontSize":16,"typeface":"Microsoft YaHei","color":"#546C65","alignment":"left"},"geometry":"rect","lineWidth":0}
+]}

@@ -1,0 +1,11 @@
+{"schema":"openai.presentation.layout/v5","unit":"px","slide":{"id":"sl/q8s4ug","index":11,"layout":{"id":"ly/jalcjalk","name":"Blank"},"backgroundColor":"rgba(245,242,233,1)","position":{"left":0,"top":0,"width":1280,"height":720}},
+"elements":[
+{"id":"sh/qdcz2poz","kind":"textbox","name":"slide-title","position":{"left":64,"top":45,"width":1152,"height":70},"text":"第二关的搜索开销","style":{"fontSize":42,"typeface":"Microsoft YaHei","color":"#173C36","bold":true,"alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/belgvu5k","kind":"textbox","name":"slide-number","position":{"left":1170,"top":673,"width":46,"height":24},"text":"12","style":{"fontSize":15,"typeface":"Microsoft YaHei","color":"#546C65","alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/d4buxwbe","kind":"textbox","name":"扩展局面","position":{"left":64,"top":145,"width":540,"height":45},"text":"扩展局面","style":{"fontSize":26,"typeface":"Microsoft YaHei","color":"#116358","bold":true,"alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/s32torut","kind":"textbox","name":"搜索耗时","position":{"left":680,"top":145,"width":536,"height":45},"text":"搜索耗时","style":{"fontSize":26,"typeface":"Microsoft YaHei","color":"#116358","bold":true,"alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"ch/j21gr6x8","kind":"chart","position":{"left":54,"top":214,"width":574,"height":316},"chartType":"bar"},
+{"id":"ch/i1sfi1gn","kind":"chart","position":{"left":670,"top":214,"width":548,"height":316},"chartType":"bar"},
+{"id":"sh/18vu1wbq","kind":"textbox","name":"BFS 1,771 次扩展\nIDDF","position":{"left":64,"top":565,"width":540,"height":75},"text":"BFS 1,771 次扩展\nIDDFS 4,490 次扩展","style":{"fontSize":24,"typeface":"Microsoft YaHei","color":"#173C36","alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/07mtsru5","kind":"textbox","name":"本图均为成功求解的中位数\n计算耗时与","position":{"left":680,"top":565,"width":536,"height":75},"text":"本图均为成功求解的中位数\n计算耗时与回放耗时分开","style":{"fontSize":24,"typeface":"Microsoft YaHei","color":"#173C36","alignment":"left"},"geometry":"rect","lineWidth":0}
+]}

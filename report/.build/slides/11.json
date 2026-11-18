@@ -1,0 +1,8 @@
+{"schema":"openai.presentation.layout/v5","unit":"px","slide":{"id":"sl/zzococ","index":10,"layout":{"id":"ly/jalcjalk","name":"Blank"},"backgroundColor":"rgba(245,242,233,1)","position":{"left":0,"top":0,"width":1280,"height":720}},
+"elements":[
+{"id":"sh/jel8fqp0","kind":"textbox","name":"slide-title","position":{"left":64,"top":45,"width":1152,"height":70},"text":"随机回溯的首解明显长于最短解","style":{"fontSize":42,"typeface":"Microsoft YaHei","color":"#173C36","bold":true,"alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/wbu94v6p","kind":"textbox","name":"slide-number","position":{"left":1170,"top":673,"width":46,"height":24},"text":"11","style":{"fontSize":15,"typeface":"Microsoft YaHei","color":"#546C65","alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"tb/2dwzyt4z","kind":"table","position":{"left":64,"top":175,"width":1152,"height":340},"text":"关卡\tBFS 最短解\t随机回溯首解\tIDDFS 最短解\n初入仓库\t4 步\t30 步（6–40）\t4 步\n交叉通道\t12 步\t370 步（201–490）\t12 步\n回廊仓区\t26 步\t4,003 步（634–5,022）\t预算内未完成","rows":4,"cols":4},
+{"id":"sh/a9cr2loj","kind":"textbox","name":"随机回溯在本次 21 次试验中均返回","position":{"left":64,"top":558,"width":1152,"height":56},"text":"随机回溯在本次 21 次试验中均返回合法通关路径","style":{"fontSize":28,"typeface":"Microsoft YaHei","color":"#116358","bold":true,"alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/val8bqp4","kind":"textbox","name":"随机回溯报告中位数与范围。BFS、I","position":{"left":64,"top":650,"width":1080,"height":38},"text":"随机回溯报告中位数与范围。BFS、IDDFS 的成功结果均保证最少移动步数。","style":{"fontSize":16,"typeface":"Microsoft YaHei","color":"#546C65","alignment":"left"},"geometry":"rect","lineWidth":0}
+]}

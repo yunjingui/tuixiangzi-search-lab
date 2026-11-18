@@ -1,0 +1,39 @@
+{
+  "conversion": "chart_data_snapshot",
+  "converted_chart_count": 2,
+  "converted_charts": [
+    {
+      "chart_part": "ppt/slides/charts/chart1.xml",
+      "owner_slide": 12,
+      "point_count": 3,
+      "series_count": 1,
+      "workbook_part": "ppt/embeddings/chart-data-snapshot-001.xlsx"
+    },
+    {
+      "chart_part": "ppt/slides/charts/chart2.xml",
+      "owner_slide": 12,
+      "point_count": 3,
+      "series_count": 1,
+      "workbook_part": "ppt/embeddings/chart-data-snapshot-002.xlsx"
+    }
+  ],
+  "detected_chart_owner_slides": [
+    12
+  ],
+  "experimental": true,
+  "input_sha256": "a0021414ce1e9e645ffcbd11461bf209ad5a36a9c4496334d1221d493d65817a",
+  "new_formulas_describe_snapshot_only": true,
+  "output_bytes": 815664,
+  "output_sha256": "696cc5fa9728bcf60d746c797546afb0ca11015e53d8e0a8a30c448efccd31f7",
+  "portable_chart_validation_passed": true,
+  "portable_validated_owner_slides": [
+    12
+  ],
+  "preserved_existing_workbook_chart_count": 0,
+  "preserved_existing_workbook_charts": [],
+  "schema_version": "experimental.literal-chart-workbook-snapshot.v1",
+  "source_formula_required_slides": [],
+  "source_formulas_preserved": false,
+  "source_workbook_preserved": false,
+  "source_workbook_required_slides": []
+}

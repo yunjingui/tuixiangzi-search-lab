@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f4eb">
+    <meta name="description" content="玩推箱子，并从同一局面回放、比较随机回溯、BFS 和迭代加深回溯。">
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+    <title>推箱实验室 · 多搜索策略对比</title>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="#game">
+          <span class="brand-mark" aria-hidden="true"><i></i></span>
+          <span class="brand-copy"><strong>推箱实验室</strong><small>SOKOBAN LAB</small></span>
+        </a>
+        <nav class="top-nav" aria-label="主要页面">
+          <a id="nav-game" href="#game" aria-current="page">游戏与搜索</a>
+          <a id="nav-lab" href="#lab">实验对比</a>
+        </nav>
+      </div>
+    </header>
+    <main class="page">
+      <section id="game-page" aria-labelledby="game-title">
+        <header class="hero">
+          <div>
+            <p class="eyebrow">SOKOBAN / 多搜索策略</p>
+            <h1 id="game-title">推箱实验室<span>.</span></h1>
+          </div>
+          <p class="hero-copy">把箱子推到目标点，比较随机回溯的首条可行解与 BFS 的最短解。</p>
+        </header>
+        <nav class="level-nav" id="level-nav" aria-label="选择关卡"></nav>
+        <div class="workspace">
+          <section class="board-panel" aria-labelledby="board-title">
+            <header class="panel-heading">
+              <div><p class="eyebrow" id="board-label">关卡 01</p><h2 id="board-title"></h2></div>
+              <div class="board-tools">
+                <button type="button" class="new-level-button" id="new-random" hidden>↻ 换一关</button>
+                <span class="board-mode" id="board-mode">手动模式</span>
+              </div>
+            </header>
+            <div class="board-shell" id="board-shell">
+              <div class="board" id="board" role="img" aria-label="推箱子棋盘"></div>
+            </div>
+            <div class="board-metrics">
+              <span>移动 <strong id="game-moves">0</strong></span>
+              <span>推箱 <strong id="game-pushes">0</strong></span>
+              <span>就位 <strong id="game-goals">0 / 1</strong></span>
+            </div>
+            <div class="controls">
+              <div class="dpad" aria-label="方向控制">
+                <button type="button" data-move="up" aria-label="向上">↑</button>
+                <button type="button" data-move="left" aria-label="向左">←</button>
+                <button type="button" data-move="down" aria-label="向下">↓</button>
+                <button type="button" data-move="right" aria-label="向右">→</button>
+              </div>
+              <div class="game-buttons">
+                <button type="button" id="undo">撤销 <kbd>Z</kbd></button>
+                <button type="button" id="restart">重开 <kbd>R</kbd></button>
+              </div>
+            </div>
+            <p class="notice" id="notice" role="status"></p>
+          </section>
+          <aside class="lab-panel" aria-labelledby="search-title">
+            <header class="panel-heading">
+              <div><p class="eyebrow">SEARCH</p><h2 id="search-title">算法工作台</h2></div>
+              <span class="search-state" id="search-state" role="status">待命</span>
+            </header>
+            <div class="algorithm-switch" role="group" aria-label="选择搜索策略">
+              <button class="algo-button" type="button" data-algorithm="dfs" aria-pressed="true">
+                <strong>随机回溯</strong><span>DFS · 找第一条可行解</span>
+              </button>
+              <button class="algo-button" type="button" data-algorithm="bfs" aria-pressed="false">
+                <strong>BFS</strong><span>广度优先 · 逐层扩展</span>
+              </button>
+            </div>
+            <div class="search-actions">
+              <button type="button" class="primary-button" id="solve">自动求解 <kbd>F</kbd></button>
+              <button type="button" id="hint">一步提示 <kbd>H</kbd></button>
+              <button type="button" id="search-trace">观察搜索</button>
+              <button type="button" id="compare">对比当前局面</button>
+              <button type="button" class="optimal-button" id="optimal">回溯求最短解 <small>IDDFS</small></button>
+            </div>
+            <p class="algorithm-summary" id="method-summary"></p>
+            <dl class="stats">
+              <div class="stat"><dt>已扩展</dt><dd id="stat-expanded">—</dd></div>
+              <div class="stat"><dt id="stat-depth-label">搜索层级</dt><dd id="stat-depth">—</dd></div>
+              <div class="stat"><dt id="stat-path-label">解步数</dt><dd id="stat-path">—</dd></div>
+              <div class="stat"><dt>搜索耗时</dt><dd id="stat-time">—</dd></div>
+            </dl>
+            <div class="search-feedback" id="search-feedback" hidden>
+              <p id="search-detail" role="status"></p>
+              <progress id="search-budget" value="0" max="200000" aria-label="已使用的扩展预算" hidden></progress>
+              <button type="button" id="retry-optimal" hidden>提高预算重试</button>
+            </div>
+            <div class="motion-controls" id="motion-controls" hidden>
+              <div class="motion-heading"><strong id="motion-title"></strong><span id="motion-number"></span></div>
+              <div class="replay-controls">
+                <button type="button" id="motion-prev" aria-label="前一帧">←</button>
+                <button type="button" id="motion-toggle">播放</button>
+                <button type="button" id="motion-next" aria-label="后一帧">→</button>
+                <button type="button" id="motion-end">末帧</button>
+                <label for="motion-speed">速度</label>
+                <select id="motion-speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+              </div>
+              <input id="motion-position" type="range" min="0" max="0" value="0" aria-label="回放进度">
+              <p id="motion-description"></p>
+            </div>
+            <button type="button" class="cancel-button" id="cancel" hidden><span id="cancel-label">取消搜索</span> <kbd>Esc</kbd></button>
+          </aside>
+        </div>
+        <footer class="game-footer">
+          <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 或 <kbd>WASD</kbd> 移动</span>
+          <span>每次合法移动计 1 步，推箱也计 1 步。</span>
+        </footer>
+      </section>
+      <section id="experiment-page" class="experiment-page" aria-labelledby="lab-title" hidden>
+        <header class="hero">
+          <div><p class="eyebrow">ALGORITHM COMPARISON</p><h1 id="lab-title">实验对比<span>.</span></h1></div>
+          <p class="hero-copy">同一局面、同一计步方式、同一扩展与时间预算。</p>
+        </header>
+        <section class="experiment-chart live-experiment" aria-labelledby="live-title">
+          <header class="panel-heading">
+            <div><p class="eyebrow">LIVE</p><h2 id="live-title">当前局面</h2></div>
+            <div class="experiment-links">
+              <button type="button" id="cancel-comparison" hidden>取消</button>
+              <button type="button" id="compare-in-lab" class="primary-button">运行对比</button>
+            </div>
+          </header>
+          <p id="comparison-status" role="status"></p>
+          <div id="comparison-results" class="comparison-results"></div>
+        </section>
+        <section class="experiment-chart" aria-labelledby="sample-title">
+          <header class="panel-heading">
+            <div><p class="eyebrow">BENCHMARK</p><h2 id="sample-title">关卡基准实验</h2></div>
+            <span class="experiment-links"><a href="./experiment/runs.csv" download>下载原始记录</a><a href="./experiment/summary.csv" download>下载统计汇总</a></span>
+          </header>
+          <p id="benchmark-meta" class="benchmark-meta"></p>
+          <div id="benchmark-results" class="comparison-results"></div>
+        </section>
+      </section>
+    </main>
+    <noscript>请启用 JavaScript 以运行棋盘和两种搜索算法。</noscript>
+    <script type="module" src="/src/app.ts"></script>
+  </body>
+</html>

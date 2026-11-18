@@ -1,0 +1,12 @@
+{"schema":"openai.presentation.layout/v5","unit":"px","slide":{"id":"sl/o0rzk4","index":12,"layout":{"id":"ly/jalcjalk","name":"Blank"},"backgroundColor":"rgba(245,242,233,1)","position":{"left":0,"top":0,"width":1280,"height":720}},
+"elements":[
+{"id":"sh/9sb2l47e","kind":"textbox","name":"slide-title","position":{"left":64,"top":45,"width":1152,"height":70},"text":"第三关的预算反馈与重试","style":{"fontSize":42,"typeface":"Microsoft YaHei","color":"#173C36","bold":true,"alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/8r2lsz6t","kind":"textbox","name":"slide-number","position":{"left":1170,"top":673,"width":46,"height":24},"text":"13","style":{"fontSize":15,"typeface":"Microsoft YaHei","color":"#546C65","alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"im/8vq5cba1","kind":"image","position":{"left":64,"top":157,"width":548,"height":470},"fit":"contain","alt":"limit.png"},
+{"id":"sh/2tgje58j","kind":"textbox","name":"默认预算","position":{"left":670,"top":161,"width":520,"height":45},"text":"默认预算","style":{"fontSize":27,"typeface":"Microsoft YaHei","color":"#546C65","bold":true,"alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/6lwri9cj","kind":"textbox","name":"200,000 次扩展","position":{"left":670,"top":214,"width":540,"height":65},"text":"200,000 次扩展","style":{"fontSize":39,"typeface":"Microsoft YaHei","color":"#AC532F","bold":true,"alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/rm5sred4","kind":"textbox","name":"七次均达到上限，保留实际统计。","position":{"left":670,"top":290,"width":540,"height":58},"text":"七次均达到上限，保留实际统计。","style":{"fontSize":25,"typeface":"Microsoft YaHei","color":"#173C36","alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/sne9kjup","kind":"textbox","name":"提高预算后的单独验证","position":{"left":670,"top":390,"width":540,"height":47},"text":"提高预算后的单独验证","style":{"fontSize":27,"typeface":"Microsoft YaHei","color":"#546C65","bold":true,"alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/donatova","kind":"textbox","name":"320,834 次扩展\n26 步最短","position":{"left":670,"top":446,"width":540,"height":135},"text":"320,834 次扩展\n26 步最短解","style":{"fontSize":39,"typeface":"Microsoft YaHei","color":"#116358","bold":true,"alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/e9wrmtcv","kind":"textbox","name":"提高预算单独设置为 500,000 ","position":{"left":64,"top":650,"width":1080,"height":38},"text":"提高预算单独设置为 500,000 次扩展、12 秒。该验证不计入默认预算实验。","style":{"fontSize":16,"typeface":"Microsoft YaHei","color":"#546C65","alignment":"left"},"geometry":"rect","lineWidth":0}
+]}

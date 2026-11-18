@@ -1,0 +1,8 @@
+{"schema":"openai.presentation.layout/v5","unit":"px","slide":{"id":"sl/j6mpxg","index":5,"layout":{"id":"ly/jalcjalk","name":"Blank"},"backgroundColor":"rgba(245,242,233,1)","position":{"left":0,"top":0,"width":1280,"height":720}},
+"elements":[
+{"id":"sh/z2pgnips","kind":"textbox","name":"slide-title","position":{"left":64,"top":45,"width":1152,"height":70},"text":"随机回溯的下探与撤回","style":{"fontSize":42,"typeface":"Microsoft YaHei","color":"#173C36","bold":true,"alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/y1gzudo7","kind":"textbox","name":"slide-number","position":{"left":1170,"top":673,"width":46,"height":24},"text":"06","style":{"fontSize":15,"typeface":"Microsoft YaHei","color":"#546C65","alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/lo7yp87i","kind":"textbox","name":"进入新局面\n随机排列四个方向\n合法且","position":{"left":64,"top":170,"width":570,"height":335},"text":"进入新局面\n随机排列四个方向\n合法且未见过的后继入栈\n没有后继时退回父局面\n遇到目标就返回栈路径","style":{"fontSize":28,"typeface":"Microsoft YaHei","color":"#173C36","alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"sh/0nyhwn6x","kind":"textbox","name":"方向顺序会影响首解长度","position":{"left":64,"top":555,"width":570,"height":66},"text":"方向顺序会影响首解长度","style":{"fontSize":30,"typeface":"Microsoft YaHei","color":"#AC532F","bold":true,"alignment":"left"},"geometry":"rect","lineWidth":0},
+{"id":"im/kvydkzi9","kind":"image","position":{"left":688,"top":162,"width":526,"height":445},"crop":{"left":0,"top":0,"right":0.4083333333333333,"bottom":0.13922155688622753},"fit":"contain","alt":"dfs-trace.png"}
+]}

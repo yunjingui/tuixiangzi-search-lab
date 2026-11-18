@@ -1,0 +1,202 @@
+[
+  {
+    "name": "game-first",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\game-first.png",
+    "state": "First level at its initial state, default random backtracking selected.",
+    "stats": {
+      "moves": "0",
+      "expanded": "—",
+      "description": ""
+    }
+  },
+  {
+    "name": "first-board",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\first-board.png",
+    "state": "First level initial board alone.",
+    "stats": {
+      "moves": "0",
+      "expanded": "—",
+      "description": ""
+    }
+  },
+  {
+    "name": "game-third",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\game-third.png",
+    "state": "Third built-in level at initial state. No solver result or replay active.",
+    "stats": {
+      "moves": "0",
+      "expanded": "—",
+      "description": ""
+    }
+  },
+  {
+    "name": "game",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\game.png",
+    "state": "Third level initial game view.",
+    "stats": {
+      "moves": "0",
+      "expanded": "—",
+      "description": ""
+    }
+  },
+  {
+    "name": "cover-board",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\cover-board.png",
+    "state": "Third level board shell alone, actual game content for cover.",
+    "stats": {
+      "moves": "0",
+      "expanded": "—",
+      "description": ""
+    }
+  },
+  {
+    "name": "board-third",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\board-third.png",
+    "state": "Third-level board and controls at initial state.",
+    "stats": {
+      "moves": "0",
+      "expanded": "—",
+      "description": ""
+    }
+  },
+  {
+    "name": "third-budget",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\third-budget.png",
+    "state": "Third level IDDFS completed default budget and reports expansion-limit, 200000 expansions, depth 24, retry button available.",
+    "stats": {
+      "moves": "0",
+      "expanded": "200,000",
+      "description": ""
+    }
+  },
+  {
+    "name": "limit",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\limit.png",
+    "state": "Third-level IDDFS budget feedback and retry button.",
+    "stats": {
+      "moves": "0",
+      "expanded": "200,000",
+      "description": ""
+    }
+  },
+  {
+    "name": "third-optimal-win",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\third-optimal-win.png",
+    "state": "Third IDDFS higher-budget retry returned 26-step solution, final frame shows all three boxes on goals.",
+    "stats": {
+      "moves": "26",
+      "expanded": "320,834",
+      "description": "第 26 步 · 向上"
+    }
+  },
+  {
+    "name": "bfs-trace",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\bfs-trace.png",
+    "state": "BFS first-level trace, expanded state at depth 2, each trace frame is a whole player-and-box configuration.",
+    "stats": {
+      "moves": "0",
+      "expanded": "38",
+      "description": "扩展局面 · 深度 2 · 原始事件 6"
+    }
+  },
+  {
+    "name": "bfs-trace-controls",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\bfs-trace-controls.png",
+    "state": "BFS actual trace controls and measured stats.",
+    "stats": {
+      "moves": "0",
+      "expanded": "38",
+      "description": "扩展局面 · 深度 2 · 原始事件 6"
+    }
+  },
+  {
+    "name": "dfs-enter",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\dfs-enter.png",
+    "state": "Random DFS first-level trace while entering a deeper branch.",
+    "stats": {
+      "moves": "0",
+      "expanded": "162",
+      "description": "进入局面 · 深度 4 · 原始事件 5"
+    }
+  },
+  {
+    "name": "dfs-retreat",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\dfs-retreat.png",
+    "state": "Random DFS retreat trace restores its parent configuration, random result in screenshot is one live run.",
+    "stats": {
+      "moves": "0",
+      "expanded": "162",
+      "description": "撤回分支 · 深度 40 · 原始事件 43"
+    }
+  },
+  {
+    "name": "dfs-trace",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\dfs-trace.png",
+    "state": "Random DFS actual retreat trace on first level.",
+    "stats": {
+      "moves": "0",
+      "expanded": "162",
+      "description": "撤回分支 · 深度 40 · 原始事件 43"
+    }
+  },
+  {
+    "name": "random-one-box",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\random-one-box.png",
+    "state": "Generated 7x7 single-box puzzle after BFS solvability validation.",
+    "stats": {
+      "moves": "0",
+      "expanded": "—",
+      "description": "撤回分支 · 深度 40 · 原始事件 43"
+    }
+  },
+  {
+    "name": "random-board",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\random-board.png",
+    "state": "One generated level board and regenerate control.",
+    "stats": {
+      "moves": "0",
+      "expanded": "—",
+      "description": "撤回分支 · 深度 40 · 原始事件 43"
+    }
+  },
+  {
+    "name": "random",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\random.png",
+    "state": "Single-box random playable level after validation.",
+    "stats": {
+      "moves": "0",
+      "expanded": "—",
+      "description": "撤回分支 · 深度 40 · 原始事件 43"
+    }
+  },
+  {
+    "name": "live-comparison",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\live-comparison.png",
+    "state": "Second-level live comparison between BFS, random DFS and IDDFS on identical initial state.",
+    "stats": {
+      "moves": "0",
+      "expanded": "—",
+      "description": "撤回分支 · 深度 40 · 原始事件 43"
+    }
+  },
+  {
+    "name": "benchmark-table",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\benchmark-table.png",
+    "state": "Static 63-run benchmark table with nine groups and fixed seeded DFS.",
+    "stats": {
+      "moves": "0",
+      "expanded": "—",
+      "description": "撤回分支 · 深度 40 · 原始事件 43"
+    }
+  },
+  {
+    "name": "comparison-page",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\assets\\comparison-page.png",
+    "state": "Experiment page with live current-state comparison and static 63-run benchmark.",
+    "stats": {
+      "moves": "0",
+      "expanded": "—",
+      "description": "撤回分支 · 深度 40 · 原始事件 43"
+    }
+  }
+]
