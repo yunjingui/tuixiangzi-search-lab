@@ -1,0 +1,46 @@
+[
+  {
+    "name": "game-overview",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\v2-assets\\game-overview.png"
+  },
+  {
+    "name": "level-01",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\v2-assets\\level-01.png"
+  },
+  {
+    "name": "level-01-board",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\v2-assets\\level-01-board.png"
+  },
+  {
+    "name": "level-02",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\v2-assets\\level-02.png"
+  },
+  {
+    "name": "level-03",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\v2-assets\\level-03.png"
+  },
+  {
+    "name": "bfs-level3-solved",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\v2-assets\\bfs-level3-solved.png"
+  },
+  {
+    "name": "iddfs-level3-limit",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\v2-assets\\iddfs-level3-limit.png"
+  },
+  {
+    "name": "dfs-trace-retreat",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\v2-assets\\dfs-trace-retreat.png"
+  },
+  {
+    "name": "clear-manual-card",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\v2-assets\\clear-manual-card.png"
+  },
+  {
+    "name": "lab-summary-page",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\v2-assets\\lab-summary-page.png"
+  },
+  {
+    "name": "random-level-mini",
+    "file": "D:\\AITools\\sokoban-web\\report\\.build\\v2-assets\\random-level-mini.png"
+  }
+]

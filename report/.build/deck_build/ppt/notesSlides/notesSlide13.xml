@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:notes xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld>
+    <p:spTree>
+      <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+      <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
+      <p:sp>
+        <p:nvSpPr><p:cNvPr id="2" name="Notes Placeholder"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr>
+        <p:spPr/>
+        <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn="l"></a:pPr><a:r><a:rPr lang="zh-CN" altLang="en-US" sz="1100" b="0" dirty="0"><a:solidFill><a:srgbClr val="1F1F1F"/></a:solidFill><a:latin typeface="Microsoft YaHei"/><a:ea typeface="Microsoft YaHei"/><a:cs typeface="Microsoft YaHei"/></a:rPr><a:t>来看第 2 关真正是怎么解出来的！上方 4 个关键帧展示了 BFS 找到的 12 步最优协同过程：一开始双箱紧挨，绝不能先往上乱推右箱；第 3 步必须先走「上、左、上」把左箱推进目标，同时腾出 (2,3) 的站位；接着第 5 步顺势连推两下把右箱送到 (5,3)；最后绕行 6 步从上方把右箱推入目标！而随机回溯缺乏全局视野，一旦先推错箱子就会在死锁分支里反复试错撤回，最终绕到 370 步。</a:t></a:r></a:p></p:txBody>
+      </p:sp>
+    </p:spTree>
+  </p:cSld>
+</p:notes>

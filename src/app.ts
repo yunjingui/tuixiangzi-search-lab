@@ -7,7 +7,10 @@ import { generateRandomLevel } from "./core/random-level.ts";
 import { DEFAULT_SEARCH_OPTIONS } from "./core/search.ts";
 import type { Algorithm, SearchProgress, SearchResult, TraceEvent } from "./core/search.ts";
 import { BoardView } from "./board-view.ts";
-import { algorithmName, ms, number, showBenchmark, showComparison, statusName } from "./experiment-view.ts";
+import {
+  algorithmName, loadBenchmarkData, ms, number, renderLabSummary, showClearSummary, showComparison, statusName,
+} from "./experiment-view.ts";
+import type { BenchmarkData, LevelSummaryRecord } from "./experiment-view.ts";
 import type { SearchMessage, SearchRequest } from "./worker.ts";
 
 type Intent = "hint" | "solve" | "trace" | "compare";
@@ -49,7 +52,7 @@ const ui = {
   navGame: byId("nav-game"), navLab: byId("nav-lab"), compareLab: byId<HTMLButtonElement>("compare-in-lab"),
   cancelLab: byId<HTMLButtonElement>("cancel-comparison"), comparisonStatus: byId("comparison-status"),
   comparisonResults: byId("comparison-results"), benchmarkMeta: byId("benchmark-meta"),
-  benchmarkResults: byId("benchmark-results"),
+  benchmarkResults: byId("benchmark-results"), clearSummary: byId("clear-summary"),
 };
 const algorithmButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-algorithm]")];
 const directionalButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-move]")];
@@ -76,6 +79,11 @@ let pending: Pending | null = null;
 let comparison: SearchResult[] = [];
 let comparedLevel = "";
 let benchmarkRequested = false;
+let benchmarkData: BenchmarkData | null = null;
+let randomSeq = 0;
+let manualAttempts = 0;
+let usedAutoPlay = false;
+const levelRecords = new Map<string, LevelSummaryRecord>();
 let timer = 0;
 let searchStatus = "待命";
 let notice: Notice = { message: level().description, tone: "neutral" };
@@ -85,6 +93,126 @@ function board() { return level().board; }
 function frame() { return history[history.length - 1]; }
 function firstFrame(): ReplayFrame {
   return { state: board().initial, moves: 0, pushes: 0, direction: null };
+}
+function currentLevelKey(): string {
+  return levelIndex === randomIndex ? `random-${randomSeq}` : LEVELS[levelIndex].id;
+}
+function currentLevelTitle(): string {
+  return levelIndex === randomIndex ? `随机关卡 #${randomSeq}` : LEVELS[levelIndex].name;
+}
+
+function buildLabRecords(): LevelSummaryRecord[] {
+  const items: LevelSummaryRecord[] = [];
+  LEVELS.forEach((lvl, idx) => {
+    const live = levelRecords.get(lvl.id);
+    if (live?.cleared) {
+      items.push(live);
+      return;
+    }
+    const baseBfs = benchmarkData?.rows.find((r) => r.levelName === lvl.name && r.algorithm === "bfs");
+    const baseDfs = benchmarkData?.rows.find((r) => r.levelName === lvl.name && r.algorithm === "dfs");
+    if (baseBfs || baseDfs) {
+      items.push({
+        id: lvl.id,
+        levelName: lvl.name,
+        order: idx,
+        isRandom: false,
+        cleared: false,
+        bfs: baseBfs ? { expanded: baseBfs.expandedMedian, steps: baseBfs.pathLength, elapsedMs: baseBfs.elapsedMsMedian } : null,
+        dfs: baseDfs ? { expanded: baseDfs.expandedMedian, steps: baseDfs.pathLength, elapsedMs: baseDfs.elapsedMsMedian } : null,
+        user: null,
+      });
+    }
+  });
+  for (const rec of levelRecords.values()) {
+    if (rec.isRandom && rec.cleared) items.push(rec);
+  }
+  return items;
+}
+
+function refreshLabSummary(): void {
+  const records = buildLabRecords();
+  const clearedCount = records.filter((r) => r.cleared).length;
+  const manualCount = records.filter((r) => r.user !== null).length;
+  const metaText = clearedCount > 0
+    ? `已通关 ${clearedCount} 关（其中手动通关 ${manualCount} 关）；已通关关卡显示本次实测数据，其余预置关卡显示基准中位数。`
+    : benchmarkData
+      ? `尚未在本次会话中通关，当前展示预置关卡的基准中位数（各重复 ${benchmarkData.configuration.repeats} 次）；手动或自动通关后将自动更新对比。`
+      : "正在读取预置基准数据…";
+  renderLabSummary(ui.benchmarkResults, ui.benchmarkMeta, records, metaText);
+}
+
+function recordLevelClear(manual: boolean): void {
+  const key = currentLevelKey();
+  const existing = levelRecords.get(key);
+  const record: LevelSummaryRecord = existing ?? {
+    id: key,
+    levelName: currentLevelTitle(),
+    order: levelIndex === randomIndex ? LEVELS.length + randomSeq : levelIndex,
+    isRandom: levelIndex === randomIndex,
+    cleared: true,
+    computing: false,
+    bfs: null,
+    dfs: null,
+    user: null,
+  };
+  record.cleared = true;
+  if (manual) {
+    record.user = {
+      attempts: Math.max(manualAttempts, frame().moves),
+      steps: frame().moves,
+      pushes: frame().pushes,
+    };
+  }
+  levelRecords.set(key, record);
+
+  if ((!record.bfs || !record.dfs) && !record.computing) {
+    record.computing = true;
+    const targetBoard = board();
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+    } catch {
+      record.computing = false;
+      return;
+    }
+    const finish = () => {
+      record.computing = false;
+      worker.terminate();
+      if (currentLevelKey() === key && isWon(board(), frame().state) && motion?.kind !== "trace") {
+        showClearSummary(ui.clearSummary, record);
+      }
+      if (!ui.experiment.hidden) refreshLabSummary();
+    };
+    worker.onmessage = ({ data }: MessageEvent<SearchMessage>) => {
+      if (data.type === "result") {
+        const metrics = {
+          expanded: data.result.expanded,
+          steps: data.result.status === "solved" ? data.result.path.length : null,
+          elapsedMs: data.result.elapsedMs,
+        };
+        if (data.result.algorithm === "bfs") record.bfs = metrics;
+        else if (data.result.algorithm === "dfs") record.dfs = metrics;
+        if (currentLevelKey() === key && isWon(board(), frame().state) && motion?.kind !== "trace") {
+          showClearSummary(ui.clearSummary, record);
+        }
+      } else if (data.type === "done" || data.type === "error") {
+        finish();
+      }
+    };
+    worker.onerror = finish;
+    worker.onmessageerror = finish;
+    const req: SearchRequest = {
+      board: targetBoard,
+      start: targetBoard.initial,
+      algorithms: ["bfs", "dfs"],
+      traceLimit: 0,
+      ...STANDARD,
+    };
+    worker.postMessage(req);
+  }
+
+  if (!ui.experiment.hidden) refreshLabSummary();
 }
 
 function say(message: string, tone: Notice["tone"] = "neutral"): void {
@@ -145,6 +273,12 @@ function updateGame(from: State | null = null): void {
   for (const button of directionalButtons) button.disabled = playing || won;
   for (let i = 0; i < levelButtons.length; i++) levelButtons[i].setAttribute("aria-pressed", String(i === levelIndex));
   updateSearch();
+  const showClear = won && motion?.kind !== "trace";
+  ui.clearSummary.hidden = !showClear;
+  if (showClear) {
+    const record = levelRecords.get(currentLevelKey());
+    if (record) showClearSummary(ui.clearSummary, record);
+  }
 }
 
 function updateSearch(): void {
@@ -243,6 +377,8 @@ function reset(index = levelIndex): void {
   stopMotion();
   levelIndex = index;
   history = [firstFrame()];
+  manualAttempts = 0;
+  usedAutoPlay = false;
   clearSearch();
   say(level().description);
   updateGame();
@@ -254,6 +390,7 @@ function renewRandom(): void {
     randomLevel = generateRandomLevel();
     if (!previous || JSON.stringify(randomLevel.board) !== JSON.stringify(previous.board)) break;
   }
+  randomSeq += 1;
   reset(randomIndex);
 }
 
@@ -295,9 +432,12 @@ function handleMove(direction: Direction): void {
     return;
   }
   clearSearch();
+  manualAttempts += 1;
   history.push({ state: step.state, moves: before.moves + 1, pushes: before.pushes + Number(step.pushed), direction });
-  if (isWon(board(), step.state)) say(`通关 · ${frame().moves} 步，推箱 ${frame().pushes} 次。`, "success");
-  else say(level().description);
+  if (isWon(board(), step.state)) {
+    say(`通关 · ${frame().moves} 步，推箱 ${frame().pushes} 次。`, "success");
+    recordLevelClear(!usedAutoPlay);
+  } else say(level().description);
   updateGame(before.state);
 }
 
@@ -326,12 +466,15 @@ function setMotionIndex(target: number): void {
   const adjacent = Math.abs(motion.index - target) === 1;
   motion.index = Math.max(0, Math.min(target, motionCount(motion) - 1));
   if (motion.kind === "solution") {
+    if (motion.index > 0) usedAutoPlay = true;
     const frameCount = motion.previous.length + motion.index + 1;
     if (frameCount < history.length) history.length = frameCount;
     else if (frameCount === history.length + 1) history.push(motion.frames[motion.index]);
     else if (frameCount > history.length) history = [...motion.previous, ...motion.frames.slice(0, motion.index + 1)];
-    if (isWon(board(), frame().state)) say(`通关 · ${frame().moves} 步，推箱 ${frame().pushes} 次。`, "success");
-    else say(motion.algorithm === "dfs" ? "正在播放随机回溯找到的首条可行解。" : "正在播放从求解起点出发的最短解。", "info");
+    if (isWon(board(), frame().state)) {
+      say(`通关 · ${frame().moves} 步，推箱 ${frame().pushes} 次。`, "success");
+      recordLevelClear(false);
+    } else say(motion.algorithm === "dfs" ? "正在播放随机回溯找到的首条可行解。" : "正在播放从求解起点出发的最短解。", "info");
   }
   if (motion.index >= motionCount(motion) - 1) motion.playing = false;
   updateGame(adjacent && motion.kind === "solution" ? before : null);
@@ -493,9 +636,22 @@ function navigate(): void {
     if (current) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  if (inLab && !benchmarkRequested) {
-    benchmarkRequested = true;
-    void showBenchmark(ui.benchmarkResults, ui.benchmarkMeta).catch(() => { benchmarkRequested = false; });
+  if (inLab) {
+    refreshLabSummary();
+    if (!benchmarkRequested) {
+      benchmarkRequested = true;
+      void loadBenchmarkData()
+        .then((data) => {
+          benchmarkData = data;
+          if (!ui.experiment.hidden) refreshLabSummary();
+        })
+        .catch(() => {
+          benchmarkRequested = false;
+          if (!buildLabRecords().length) {
+            setText(ui.benchmarkMeta, "基准文件未能加载；在「游戏与搜索」通关后仍会在此汇总你的实测对比。");
+          }
+        });
+    }
   }
 }
 

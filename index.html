@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f7f4eb">
+    <meta name="theme-color" content="#282828">
     <meta name="description" content="玩推箱子，并从同一局面回放、比较随机回溯、BFS 和迭代加深回溯。">
     <link rel="icon" href="./favicon.svg" type="image/svg+xml">
     <title>推箱实验室 · 多搜索策略对比</title>
@@ -110,6 +110,7 @@
             <button type="button" class="cancel-button" id="cancel" hidden><span id="cancel-label">取消搜索</span> <kbd>Esc</kbd></button>
           </aside>
         </div>
+        <section id="clear-summary" class="clear-summary" aria-label="本关通关对比" hidden></section>
         <footer class="game-footer">
           <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 或 <kbd>WASD</kbd> 移动</span>
           <span>每次合法移动计 1 步，推箱也计 1 步。</span>
@@ -117,27 +118,27 @@
       </section>
       <section id="experiment-page" class="experiment-page" aria-labelledby="lab-title" hidden>
         <header class="hero">
-          <div><p class="eyebrow">ALGORITHM COMPARISON</p><h1 id="lab-title">实验对比<span>.</span></h1></div>
-          <p class="hero-copy">同一局面、同一计步方式、同一扩展与时间预算。</p>
+          <div><p class="eyebrow">LEVEL SUMMARY</p><h1 id="lab-title">实验对比<span>.</span></h1></div>
+          <p class="hero-copy">汇总各关通过后两种算法（BFS、随机回溯）与用户自己的计算量和步长。</p>
         </header>
+        <section class="experiment-chart" aria-labelledby="sample-title">
+          <header class="panel-heading">
+            <div><p class="eyebrow">SUMMARY</p><h2 id="sample-title">各关计算量与步长汇总</h2></div>
+            <span class="experiment-links"><a href="./experiment/runs.csv" download>原始记录 CSV</a><a href="./experiment/summary.csv" download>基准汇总 CSV</a></span>
+          </header>
+          <p id="benchmark-meta" class="benchmark-meta"></p>
+          <div id="benchmark-results" class="comparison-results"></div>
+        </section>
         <section class="experiment-chart live-experiment" aria-labelledby="live-title">
           <header class="panel-heading">
-            <div><p class="eyebrow">LIVE</p><h2 id="live-title">当前局面</h2></div>
+            <div><p class="eyebrow">LIVE</p><h2 id="live-title">当前局面即时测算</h2></div>
             <div class="experiment-links">
               <button type="button" id="cancel-comparison" hidden>取消</button>
-              <button type="button" id="compare-in-lab" class="primary-button">运行对比</button>
+              <button type="button" id="compare-in-lab" class="primary-button">对比当前局面</button>
             </div>
           </header>
           <p id="comparison-status" role="status"></p>
           <div id="comparison-results" class="comparison-results"></div>
-        </section>
-        <section class="experiment-chart" aria-labelledby="sample-title">
-          <header class="panel-heading">
-            <div><p class="eyebrow">BENCHMARK</p><h2 id="sample-title">关卡基准实验</h2></div>
-            <span class="experiment-links"><a href="./experiment/runs.csv" download>下载原始记录</a><a href="./experiment/summary.csv" download>下载统计汇总</a></span>
-          </header>
-          <p id="benchmark-meta" class="benchmark-meta"></p>
-          <div id="benchmark-results" class="comparison-results"></div>
         </section>
       </section>
     </main>
