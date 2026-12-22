@@ -1,27 +1,27 @@
 import "./style.css";
-import { isWon, move, replay } from "./core/model.ts";
+import "./quest/quest.css";
+import { isWon, move } from "./core/model.ts";
 import type { Direction, ReplayFrame, State } from "./core/model.ts";
 import { LEVELS } from "./core/levels.ts";
 import type { Level } from "./core/levels.ts";
-import { generateRandomLevel } from "./core/random-level.ts";
+import { generateRandomLevel, type RandomBoxCount } from "./core/random-level.ts";
 import { DEFAULT_SEARCH_OPTIONS } from "./core/search.ts";
-import type { Algorithm, SearchProgress, SearchResult, TraceEvent } from "./core/search.ts";
 import { BoardView } from "./board-view.ts";
-import {
-  algorithmName, loadBenchmarkData, ms, number, renderLabSummary, showClearSummary, showComparison, statusName,
-} from "./experiment-view.ts";
-import type { BenchmarkData, LevelSummaryRecord } from "./experiment-view.ts";
+import { showClearSummary } from "./experiment-view.ts";
+import type { ClearSummaryOptions, LevelSummaryRecord } from "./experiment-view.ts";
+import { LessonShell } from "./lesson/shell.ts";
+import type { EntryLevelInfo } from "./lesson/stage-model.ts";
+import { button as qButton, h as qh } from "./quest/ui/dom.ts";
+import { modal as qModal, type ModalHandle } from "./quest/ui/overlay.ts";
+import { createSearchWorker } from "./create-worker.ts";
 import type { SearchMessage, SearchRequest } from "./worker.ts";
 
-type Intent = "hint" | "solve" | "trace" | "compare";
-type Motion =
-  | { kind: "solution"; algorithm: Algorithm; frames: ReplayFrame[]; previous: ReplayFrame[]; index: number; playing: boolean }
-  | { kind: "trace"; events: TraceEvent[]; total: number; index: number; playing: boolean };
-type Budget = { maxExpanded: number; maxTimeMs: number };
-type Pending = { worker: Worker; intent: Intent; algorithm: Algorithm; result: SearchResult | null };
 type Notice = { message: string; tone: "neutral" | "info" | "warning" | "success" };
-const STANDARD: Budget = DEFAULT_SEARCH_OPTIONS;
-const EXTENDED: Budget = { maxExpanded: 500_000, maxTimeMs: 12_000 };
+
+const STANDARD = {
+  maxExpanded: DEFAULT_SEARCH_OPTIONS.maxExpanded,
+  maxTimeMs: DEFAULT_SEARCH_OPTIONS.maxTimeMs,
+};
 
 function byId<E extends HTMLElement = HTMLElement>(id: string): E {
   const element = document.getElementById(id);
@@ -30,37 +30,28 @@ function byId<E extends HTMLElement = HTMLElement>(id: string): E {
 }
 
 const ui = {
-  boardTitle: byId("board-title"), boardLabel: byId("board-label"), boardMode: byId("board-mode"),
+  boardTitle: byId("board-title"),
+  boardLabel: byId("board-label"),
+  boardMode: byId("board-mode"),
   random: byId<HTMLButtonElement>("new-random"),
-  levelNav: byId("level-nav"), moved: byId("game-moves"), pushed: byId("game-pushes"),
-  goals: byId("game-goals"), notice: byId("notice"), undo: byId<HTMLButtonElement>("undo"),
-  restart: byId<HTMLButtonElement>("restart"), cancel: byId<HTMLButtonElement>("cancel"),
-  cancelLabel: byId("cancel-label"),
-  solve: byId<HTMLButtonElement>("solve"), hint: byId<HTMLButtonElement>("hint"),
-  optimal: byId<HTMLButtonElement>("optimal"), retry: byId<HTMLButtonElement>("retry-optimal"),
-  trace: byId<HTMLButtonElement>("search-trace"), compare: byId<HTMLButtonElement>("compare"),
-  method: byId("method-summary"), searchState: byId("search-state"),
-  expanded: byId("stat-expanded"), depth: byId("stat-depth"), depthLabel: byId("stat-depth-label"),
-  path: byId("stat-path"), time: byId("stat-time"), motion: byId("motion-controls"),
-  pathLabel: byId("stat-path-label"), detail: byId("search-detail"), feedback: byId("search-feedback"),
-  budget: byId<HTMLProgressElement>("search-budget"), motionPosition: byId<HTMLInputElement>("motion-position"),
-  motionTitle: byId("motion-title"), motionNumber: byId("motion-number"),
-  motionPrev: byId<HTMLButtonElement>("motion-prev"), motionNext: byId<HTMLButtonElement>("motion-next"),
-  motionEnd: byId<HTMLButtonElement>("motion-end"),
-  motionToggle: byId<HTMLButtonElement>("motion-toggle"), motionSpeed: byId<HTMLSelectElement>("motion-speed"),
-  motionDescription: byId("motion-description"), main: byId("game-page"), experiment: byId("experiment-page"),
-  navGame: byId("nav-game"), navLab: byId("nav-lab"), compareLab: byId<HTMLButtonElement>("compare-in-lab"),
-  cancelLab: byId<HTMLButtonElement>("cancel-comparison"), comparisonStatus: byId("comparison-status"),
-  comparisonResults: byId("comparison-results"), benchmarkMeta: byId("benchmark-meta"),
-  benchmarkResults: byId("benchmark-results"), clearSummary: byId("clear-summary"),
+  randomBoxPicker: byId("random-box-picker"),
+  levelNav: byId("level-nav"),
+  moved: byId("game-moves"),
+  pushed: byId("game-pushes"),
+  goals: byId("game-goals"),
+  notice: byId("notice"),
+  undo: byId<HTMLButtonElement>("undo"),
+  restart: byId<HTMLButtonElement>("restart"),
+  main: byId("game-page"),
+  lessonPage: byId("lesson-page"),
+  navGame: byId("nav-game"),
+  navLesson: byId("nav-lesson"),
+  clearSummary: byId("clear-summary"),
 };
-const algorithmButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-algorithm]")];
+
 const directionalButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-move]")];
+const randomBoxButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-random-boxes]")];
 const boardView = new BoardView(byId("board"), byId("board-shell"));
-const directionLabel: Record<Direction, string> = { up: "向上", down: "向下", left: "向左", right: "向右" };
-const traceLabel: Record<TraceEvent["kind"], string> = {
-  expand: "扩展局面", enter: "进入局面", retreat: "撤回分支", round: "新一轮", solved: "找到通关局面",
-};
 const moveKeys: Record<string, Direction> = {
   arrowup: "up", arrowdown: "down", arrowleft: "left", arrowright: "right",
   w: "up", s: "down", a: "left", d: "right",
@@ -68,25 +59,16 @@ const moveKeys: Record<string, Direction> = {
 
 let levelIndex = 0;
 let randomLevel: Level | null = null;
+let randomBoxCount: RandomBoxCount = 1;
 const randomIndex = LEVELS.length;
-let algorithm: Algorithm = "dfs";
-let selectedBudget = STANDARD;
 let history: ReplayFrame[] = [firstFrame()];
-let progress: SearchProgress | null = null;
-let result: SearchResult | null = null;
-let motion: Motion | null = null;
-let pending: Pending | null = null;
-let comparison: SearchResult[] = [];
-let comparedLevel = "";
-let benchmarkRequested = false;
-let benchmarkData: BenchmarkData | null = null;
 let randomSeq = 0;
 let manualAttempts = 0;
-let usedAutoPlay = false;
 const levelRecords = new Map<string, LevelSummaryRecord>();
-let timer = 0;
-let searchStatus = "待命";
 let notice: Notice = { message: level().description, tone: "neutral" };
+let lessonShell: LessonShell | null = null;
+let lastLessonHash = "";
+let clearModal: { handle: ModalHandle; content: HTMLElement; levelKey: string } | null = null;
 
 function level() { return levelIndex === randomIndex ? randomLevel! : LEVELS[levelIndex]; }
 function board() { return level().board; }
@@ -101,48 +83,84 @@ function currentLevelTitle(): string {
   return levelIndex === randomIndex ? `随机关卡 #${randomSeq}` : LEVELS[levelIndex].name;
 }
 
-function buildLabRecords(): LevelSummaryRecord[] {
-  const items: LevelSummaryRecord[] = [];
-  LEVELS.forEach((lvl, idx) => {
-    const live = levelRecords.get(lvl.id);
-    if (live?.cleared) {
-      items.push(live);
-      return;
-    }
-    const baseBfs = benchmarkData?.rows.find((r) => r.levelName === lvl.name && r.algorithm === "bfs");
-    const baseDfs = benchmarkData?.rows.find((r) => r.levelName === lvl.name && r.algorithm === "dfs");
-    if (baseBfs || baseDfs) {
-      items.push({
-        id: lvl.id,
-        levelName: lvl.name,
-        order: idx,
-        isRandom: false,
-        cleared: false,
-        bfs: baseBfs ? { expanded: baseBfs.expandedMedian, steps: baseBfs.pathLength, elapsedMs: baseBfs.elapsedMsMedian } : null,
-        dfs: baseDfs ? { expanded: baseDfs.expandedMedian, steps: baseDfs.pathLength, elapsedMs: baseDfs.elapsedMsMedian } : null,
-        user: null,
-      });
-    }
-  });
-  for (const rec of levelRecords.values()) {
-    if (rec.isRandom && rec.cleared) items.push(rec);
+const CN_ORDINALS = ["第一关", "第二关"];
+function currentEntryLevel(): EntryLevelInfo {
+  if (levelIndex === randomIndex && randomLevel) {
+    const boxes = randomLevel.board.initial.boxes.length;
+    return {
+      id: `random-${randomSeq}`,
+      name: `随机关卡 #${randomSeq}（${boxes}箱）`,
+      shortName: `随机关卡 #${randomSeq}`,
+      board: randomLevel.board,
+      isFirstLevel: false,
+    };
   }
-  return items;
+  const lvl = LEVELS[levelIndex] ?? LEVELS[0];
+  const ord = CN_ORDINALS[levelIndex] ?? `第${levelIndex + 1}关`;
+  return {
+    id: lvl.id,
+    name: `${ord} · ${lvl.name}`,
+    shortName: ord,
+    board: lvl.board,
+    isFirstLevel: levelIndex === 0,
+  };
 }
 
-function refreshLabSummary(): void {
-  const records = buildLabRecords();
-  const clearedCount = records.filter((r) => r.cleared).length;
-  const manualCount = records.filter((r) => r.user !== null).length;
-  const metaText = clearedCount > 0
-    ? `已通关 ${clearedCount} 关（其中手动通关 ${manualCount} 关）；已通关关卡显示本次实测数据，其余预置关卡显示基准中位数。`
-    : benchmarkData
-      ? `尚未在本次会话中通关，当前展示预置关卡的基准中位数（各重复 ${benchmarkData.configuration.repeats} 次）；手动或自动通关后将自动更新对比。`
-      : "正在读取预置基准数据…";
-  renderLabSummary(ui.benchmarkResults, ui.benchmarkMeta, records, metaText);
+function closeClearModal(): void {
+  if (!clearModal) return;
+  const active = clearModal;
+  clearModal = null;
+  active.handle.close();
 }
 
-function recordLevelClear(manual: boolean): void {
+function clearSummaryOptions(inModal: boolean): ClearSummaryOptions {
+  const isRandom = levelIndex === randomIndex;
+  const hasNextFixed = !isRandom && levelIndex + 1 < LEVELS.length;
+  const nextLabel = isRandom
+    ? `↻ 下一随机关（${randomBoxCount} 箱）`
+    : hasNextFixed
+      ? `➡ 下一关：${LEVELS[levelIndex + 1].name}`
+      : "➡ 挑战随机关卡";
+
+  return {
+    inModal,
+    nextLabel,
+    onNextLevel: () => {
+      closeClearModal();
+      if (isRandom) renewRandom();
+      else if (hasNextFixed) reset(levelIndex + 1);
+      else if (!randomLevel) renewRandom();
+      else reset(randomIndex);
+    },
+    onEnterLearn: (hash: string) => {
+      closeClearModal();
+      location.hash = hash.replace(/^#/, "");
+    },
+    onClose: () => closeClearModal(),
+  };
+}
+
+function syncClearSummary(record: LevelSummaryRecord, openPopup = false): void {
+  showClearSummary(ui.clearSummary, record, clearSummaryOptions(false));
+  const key = currentLevelKey();
+  if (clearModal && clearModal.levelKey === key) {
+    showClearSummary(clearModal.content, record, clearSummaryOptions(true));
+    return;
+  }
+  if (!openPopup || ui.main.hidden) return;
+  closeClearModal();
+  const content = qh("div", { class: "clear-modal-content" });
+  showClearSummary(content, record, clearSummaryOptions(true));
+  const handle = qModal(content, {
+    className: "q-modal--clear",
+    onClose: () => {
+      if (clearModal?.handle === handle) clearModal = null;
+    },
+  });
+  clearModal = { handle, content, levelKey: key };
+}
+
+function recordLevelClear(): void {
   const key = currentLevelKey();
   const existing = levelRecords.get(key);
   const record: LevelSummaryRecord = existing ?? {
@@ -157,13 +175,11 @@ function recordLevelClear(manual: boolean): void {
     user: null,
   };
   record.cleared = true;
-  if (manual) {
-    record.user = {
-      attempts: Math.max(manualAttempts, frame().moves),
-      steps: frame().moves,
-      pushes: frame().pushes,
-    };
-  }
+  record.user = {
+    attempts: Math.max(manualAttempts, frame().moves),
+    steps: frame().moves,
+    pushes: frame().pushes,
+  };
   levelRecords.set(key, record);
 
   if ((!record.bfs || !record.dfs) && !record.computing) {
@@ -171,7 +187,7 @@ function recordLevelClear(manual: boolean): void {
     const targetBoard = board();
     let worker: Worker;
     try {
-      worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+      worker = createSearchWorker();
     } catch {
       record.computing = false;
       return;
@@ -179,10 +195,9 @@ function recordLevelClear(manual: boolean): void {
     const finish = () => {
       record.computing = false;
       worker.terminate();
-      if (currentLevelKey() === key && isWon(board(), frame().state) && motion?.kind !== "trace") {
-        showClearSummary(ui.clearSummary, record);
+      if (currentLevelKey() === key && isWon(board(), frame().state)) {
+        syncClearSummary(record, false);
       }
-      if (!ui.experiment.hidden) refreshLabSummary();
     };
     worker.onmessage = ({ data }: MessageEvent<SearchMessage>) => {
       if (data.type === "result") {
@@ -193,8 +208,8 @@ function recordLevelClear(manual: boolean): void {
         };
         if (data.result.algorithm === "bfs") record.bfs = metrics;
         else if (data.result.algorithm === "dfs") record.dfs = metrics;
-        if (currentLevelKey() === key && isWon(board(), frame().state) && motion?.kind !== "trace") {
-          showClearSummary(ui.clearSummary, record);
+        if (currentLevelKey() === key && isWon(board(), frame().state)) {
+          syncClearSummary(record, false);
         }
       } else if (data.type === "done" || data.type === "error") {
         finish();
@@ -212,7 +227,7 @@ function recordLevelClear(manual: boolean): void {
     worker.postMessage(req);
   }
 
-  if (!ui.experiment.hidden) refreshLabSummary();
+  syncClearSummary(record, true);
 }
 
 function say(message: string, tone: Notice["tone"] = "neutral"): void {
@@ -225,8 +240,8 @@ function setText(element: HTMLElement, value: string): void {
 
 function createLevelButtons(): HTMLButtonElement[] {
   const cards = [...LEVELS.map((item) => ({
-    title: item.name, description: `${item.difficulty} · ${item.board.initial.boxes.length} 个箱子`,
-  })), { title: "随机关卡", description: "生成 · 1 个箱子" }];
+    title: item.name, description: `${item.board.initial.boxes.length} 箱`,
+  })), { title: "随机关卡", description: "1–3 箱" }];
   return cards.map((item, index) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -255,446 +270,195 @@ function createLevelButtons(): HTMLButtonElement[] {
 const levelButtons = createLevelButtons();
 
 function updateGame(from: State | null = null): void {
-  const shown = motion?.kind === "trace" ? motion.events[motion.index].state : frame().state;
-  const playing = pending !== null || motion !== null;
-  const won = isWon(board(), frame().state);
-  boardView.render(board(), shown, from);
+  const activeBoard = board();
+  const shown = frame().state;
+  const won = isWon(activeBoard, shown);
+
+  boardView.render(activeBoard, shown, from);
+
   setText(ui.boardTitle, level().name);
-  setText(ui.boardLabel, levelIndex === randomIndex ? "随机 · 单箱" : `关卡 ${String(levelIndex + 1).padStart(2, "0")}`);
+  setText(
+    ui.boardLabel,
+    levelIndex === randomIndex ? `随机 · ${randomBoxCount} 箱` : `关卡 ${String(levelIndex + 1).padStart(2, "0")}`,
+  );
   ui.random.hidden = levelIndex !== randomIndex;
-  setText(ui.boardMode, motion?.kind === "trace" ? "搜索回放" : won ? "全部就位" :
-    motion?.kind === "solution" ? "解法回放" : "手动模式");
+  ui.randomBoxPicker.hidden = levelIndex !== randomIndex;
+  for (const btn of randomBoxButtons) {
+    btn.setAttribute("aria-pressed", String(Number(btn.dataset.randomBoxes) === randomBoxCount));
+  }
+  setText(ui.boardMode, won ? "已通关" : "手动");
+  ui.boardMode.dataset.mode = won ? "won" : "manual";
+
   setText(ui.moved, String(frame().moves));
   setText(ui.pushed, String(frame().pushes));
-  setText(ui.goals, `${frame().state.boxes.filter((square) => board().goals.includes(square)).length} / ${board().goals.length}`);
+  setText(ui.goals, `${shown.boxes.filter((square) => activeBoard.goals.includes(square)).length} / ${activeBoard.goals.length}`);
   setText(ui.notice, notice.message);
   ui.notice.dataset.tone = notice.tone;
-  ui.undo.disabled = history.length === 1 || pending !== null;
-  for (const button of directionalButtons) button.disabled = playing || won;
+  ui.undo.disabled = history.length === 1;
+  for (const button of directionalButtons) button.disabled = won;
   for (let i = 0; i < levelButtons.length; i++) levelButtons[i].setAttribute("aria-pressed", String(i === levelIndex));
-  updateSearch();
-  const showClear = won && motion?.kind !== "trace";
-  ui.clearSummary.hidden = !showClear;
-  if (showClear) {
+
+  ui.clearSummary.hidden = !won;
+  if (won) {
     const record = levelRecords.get(currentLevelKey());
-    if (record) showClearSummary(ui.clearSummary, record);
+    if (record) syncClearSummary(record, false);
   }
-}
-
-function updateSearch(): void {
-  const values = result ?? progress;
-  const active = result?.algorithm ?? pending?.algorithm ?? algorithm;
-  for (const button of algorithmButtons) {
-    button.setAttribute("aria-pressed", String(button.dataset.algorithm === algorithm));
-    button.disabled = pending !== null;
-  }
-  ui.solve.disabled = pending !== null;
-  ui.optimal.disabled = pending !== null;
-  ui.optimal.classList.toggle("is-selected", algorithm === "iddfs");
-  ui.hint.disabled = pending !== null;
-  ui.trace.disabled = pending !== null;
-  ui.compare.disabled = pending !== null;
-  ui.compareLab.disabled = pending !== null;
-  ui.cancel.hidden = !pending && !motion;
-  setText(ui.cancelLabel, pending ? "取消搜索" : motion?.kind === "trace" ? "退出回放" : "结束播放");
-  ui.cancelLab.hidden = pending?.intent !== "compare";
-  setText(ui.searchState, searchStatus);
-  ui.searchState.dataset.state = pending ? "busy" : result?.status ?? "idle";
-  setText(ui.method, active === "bfs"
-    ? "按移动步数逐层扩展，首次取出的通关局面就是最短解。"
-    : active === "dfs" ? "每到一个局面就随机排列方向，向下尝试，走不通便撤回。"
-      : "逐轮增加深度上限，找到的第一个通关方案保证步数最少。");
-  setText(ui.depthLabel, active === "bfs" ? "搜索层级" : active === "dfs" ? "最深搜索层" : "本轮深度上限");
-  setText(ui.pathLabel, active === "dfs" ? "首解步数" : "最短解");
-  setText(ui.expanded, values ? number(values.expanded) : "—");
-  setText(ui.depth, values ? String(values.depth) : "—");
-  setText(ui.path, result?.status === "solved" ? `${result.path.length} 步` : "—");
-  setText(ui.time, values ? ms(values.elapsedMs) : "—");
-  updateSearchFeedback();
-  updateMotionControls();
-}
-
-function canRetryOptimal(): boolean {
-  return result?.algorithm === "iddfs" && selectedBudget === STANDARD
-    && (result.status === "expansion-limit" || result.status === "timeout");
-}
-
-function updateSearchFeedback(): void {
-  const searching = pending !== null && pending.intent !== "compare";
-  const limited = result && ["expansion-limit", "timeout", "depth-limit"].includes(result.status);
-  ui.feedback.hidden = !searching && !limited;
-  ui.budget.hidden = !searching && !limited;
-  ui.retry.hidden = !canRetryOptimal();
-  if (!searching && !limited) return;
-  const expanded = (result ?? progress)?.expanded ?? 0;
-  ui.budget.max = selectedBudget.maxExpanded;
-  ui.budget.value = expanded;
-  const budget = `已扩展 ${number(expanded)} / ${number(selectedBudget.maxExpanded)}，时限 ${selectedBudget.maxTimeMs / 1000} 秒`;
-  setText(ui.detail, limited ? `${searchStatus}，尚未完成。 ${budget}。` : `${algorithmName[pending!.algorithm]} · ${budget}`);
-}
-
-function motionCount(current: Motion): number {
-  return current.kind === "trace" ? current.events.length : current.frames.length;
-}
-
-function updateMotionControls(): void {
-  ui.motion.hidden = motion === null;
-  if (!motion) return;
-  const count = motionCount(motion);
-  const atEnd = motion.index >= count - 1;
-  ui.motionPosition.max = String(count - 1);
-  ui.motionPosition.value = String(motion.index);
-  ui.motionPosition.disabled = count < 2;
-  ui.motionPosition.setAttribute("aria-valuetext", `第 ${motion.index + 1} 帧，共 ${count} 帧`);
-  ui.motionPrev.disabled = motion.index === 0;
-  ui.motionNext.disabled = atEnd;
-  ui.motionEnd.disabled = atEnd;
-  setText(ui.motionToggle, motion.playing ? "暂停" : atEnd ? "重播" : "播放");
-  setText(ui.motionNumber, `${motion.index + 1} / ${count}`);
-  if (motion.kind === "trace") {
-    const event = motion.events[motion.index];
-    const bound = event.limit === null ? "" : ` / 上限 ${event.limit}`;
-    const sampled = motion.total > count ? " · 已抽样" : "";
-    setText(ui.motionTitle, "搜索过程");
-    setText(ui.motionDescription, `${traceLabel[event.kind]} · 深度 ${event.depth}${bound} · 原始事件 ${number(event.sequence)}${sampled}`);
-  } else {
-    const action = motion.frames[motion.index].direction;
-    setText(ui.motionTitle, motion.algorithm === "dfs" ? "首条可行解播放" : "最短解播放");
-    setText(ui.motionDescription, action ? `第 ${motion.index} 步 · ${directionLabel[action]}` : "起始局面");
-  }
-}
-
-function clearSearch(): void {
-  progress = null;
-  result = null;
-  searchStatus = "待命";
-  selectedBudget = STANDARD;
-  boardView.showHint();
 }
 
 function reset(index = levelIndex): void {
-  stopSearch();
-  stopMotion();
+  closeClearModal();
   levelIndex = index;
   history = [firstFrame()];
   manualAttempts = 0;
-  usedAutoPlay = false;
-  clearSearch();
   say(level().description);
   updateGame();
 }
 
-function renewRandom(): void {
+function renewRandom(nextBoxes: RandomBoxCount = randomBoxCount): void {
+  randomBoxCount = nextBoxes;
   const previous = randomLevel;
   for (let attempt = 0; attempt < 5; attempt++) {
-    randomLevel = generateRandomLevel();
+    randomLevel = generateRandomLevel(undefined, randomBoxCount);
     if (!previous || JSON.stringify(randomLevel.board) !== JSON.stringify(previous.board)) break;
   }
   randomSeq += 1;
+  const randomDesc = levelButtons[randomIndex]?.querySelector("small");
+  if (randomDesc) randomDesc.textContent = `${randomBoxCount} 箱`;
   reset(randomIndex);
 }
 
-function stopSearch(): void {
-  if (!pending) return;
-  if (pending.intent === "compare") setText(ui.comparisonStatus, "对比已取消。");
-  pending.worker.terminate();
-  pending = null;
-}
-
-function stopMotion(): void {
-  if (!motion) return;
-  motion = null;
-  window.clearTimeout(timer);
-}
-
-function cancel(): void {
-  if (!(pending || motion)) return;
-  const interrupted = pending !== null;
-  stopSearch();
-  stopMotion();
-  if (interrupted) {
-    clearSearch();
-    searchStatus = "已取消";
-  }
-  if (isWon(board(), frame().state)) say(`通关 · ${frame().moves} 步，推箱 ${frame().pushes} 次。`, "success");
-  else say("已返回当前游戏局面。", "info");
-  updateGame();
-}
-
 function handleMove(direction: Direction): void {
-  if (pending || motion || isWon(board(), frame().state)) return;
+  if (isWon(board(), frame().state)) return;
   const before = frame();
   const step = move(board(), before.state, direction);
   if (!step) {
-    say("这个方向走不通。", "warning");
+    say("走不通。", "warning");
     setText(ui.notice, notice.message);
     ui.notice.dataset.tone = notice.tone;
     return;
   }
-  clearSearch();
   manualAttempts += 1;
   history.push({ state: step.state, moves: before.moves + 1, pushes: before.pushes + Number(step.pushed), direction });
   if (isWon(board(), step.state)) {
-    say(`通关 · ${frame().moves} 步，推箱 ${frame().pushes} 次。`, "success");
-    recordLevelClear(!usedAutoPlay);
-  } else say(level().description);
+    say(`通关 · ${frame().moves} 步（推箱 ${frame().pushes} 次）`, "success");
+    recordLevelClear();
+    updateGame(before.state);
+    return;
+  }
+  say(level().description);
   updateGame(before.state);
 }
 
 function undo(): void {
-  if (pending || history.length === 1) return;
+  if (history.length === 1) return;
   const before = frame().state;
-  stopMotion();
   history.pop();
-  clearSearch();
-  say("已撤销上一步。");
+  say("已撤销。");
   updateGame(before);
 }
 
-function chooseAlgorithm(next: Algorithm): void {
-  if (pending || algorithm === next) return;
-  stopMotion();
-  clearSearch();
-  algorithm = next;
-  say(`已切换至 ${algorithmName[next]}。`, "info");
-  updateGame();
+function ensureLesson(): LessonShell {
+  lessonShell ??= new LessonShell(ui.lessonPage, {
+    onBackToGame: () => { location.hash = "game"; },
+    onLessonChange: (lessonId) => {
+      const target = `#lesson/${lessonId}`;
+      if (location.hash !== target) {
+        lastLessonHash = target;
+        historyPushHash(target);
+      }
+    },
+  });
+  return lessonShell;
 }
 
-function setMotionIndex(target: number): void {
-  if (!motion) return;
-  const before = frame().state;
-  const adjacent = Math.abs(motion.index - target) === 1;
-  motion.index = Math.max(0, Math.min(target, motionCount(motion) - 1));
-  if (motion.kind === "solution") {
-    if (motion.index > 0) usedAutoPlay = true;
-    const frameCount = motion.previous.length + motion.index + 1;
-    if (frameCount < history.length) history.length = frameCount;
-    else if (frameCount === history.length + 1) history.push(motion.frames[motion.index]);
-    else if (frameCount > history.length) history = [...motion.previous, ...motion.frames.slice(0, motion.index + 1)];
-    if (isWon(board(), frame().state)) {
-      say(`通关 · ${frame().moves} 步，推箱 ${frame().pushes} 次。`, "success");
-      recordLevelClear(false);
-    } else say(motion.algorithm === "dfs" ? "正在播放随机回溯找到的首条可行解。" : "正在播放从求解起点出发的最短解。", "info");
-  }
-  if (motion.index >= motionCount(motion) - 1) motion.playing = false;
-  updateGame(adjacent && motion.kind === "solution" ? before : null);
-}
-
-function scheduleMotion(): void {
-  window.clearTimeout(timer);
-  if (!motion?.playing) return;
-  const interval = (motion.kind === "trace" ? 380 : 300) / Number(ui.motionSpeed.value);
-  timer = window.setTimeout(() => {
-    if (!motion?.playing) return;
-    setMotionIndex(motion.index + 1);
-    scheduleMotion();
-  }, interval);
-}
-
-function toggleMotion(): void {
-  if (!motion) return;
-  if (motion.playing) motion.playing = false;
-  else {
-    if (motion.index === motionCount(motion) - 1 && motion.index !== 0) setMotionIndex(0);
-    motion.playing = motionCount(motion) > 1;
-  }
-  updateMotionControls();
-  scheduleMotion();
-}
-
-function stepMotion(step: number): void {
-  if (motion) seekMotion(motion.index + step);
-}
-
-function seekMotion(index: number): void {
-  if (!motion) return;
-  motion.playing = false;
-  window.clearTimeout(timer);
-  setMotionIndex(index);
-}
-
-function finishGameSearch(intent: Intent, latest: SearchResult): void {
-  result = latest;
-  searchStatus = statusName(latest);
-  const solved = latest.status === "solved";
-  const first = latest.algorithm === "dfs";
-  if (solved) say(first ? "已找到首条可行路线。" : "已找到最短路线。", "info");
-  else if (latest.status === "unsolvable") say("这个局面无解。可以撤销或重新开始。", "warning");
-  else say(`${searchStatus}，求解尚未完成。可改用 BFS${canRetryOptimal() ? "，或提高回溯预算重试" : ""}。`, "warning");
-  if (intent === "trace" && latest.trace.length) {
-    motion = { kind: "trace", events: latest.trace, total: latest.traceTotal, index: 0, playing: false };
-    if (solved) say("可以逐帧查看搜索顺序，或点击播放。", "info");
-  } else if (solved && latest.path.length && intent === "hint") {
-    const direction = latest.path[0];
-    boardView.showHint(direction, move(board(), frame().state, direction));
-    say(`建议第一步：${directionLabel[direction]}。`, "info");
-  } else if (solved && latest.path.length && intent === "solve") {
-    const before = frame();
-    const frames = replay(board(), before.state, latest.path).map((item) => ({
-      ...item, moves: item.moves + before.moves, pushes: item.pushes + before.pushes,
-    }));
-    const longFirst = first && latest.path.length > 80;
-    motion = { kind: "solution", algorithm: latest.algorithm, frames, previous: history.slice(0, -1), index: 0, playing: !longFirst };
-    if (longFirst) say(`找到 ${number(latest.path.length)} 步的可行解。可按需播放，或跳到末帧查看结果。`, "info");
-    else say(first ? "正在播放随机回溯找到的首条可行解。" : "正在播放从求解起点出发的最短解。", "info");
-    scheduleMotion();
-  } else if (solved) {
-    say("所有箱子已经就位。", "success");
-  }
-  updateGame();
-}
-
-function startSearch(intent: Intent, requested = algorithm, budget = STANDARD): void {
-  if (pending) return;
-  stopMotion();
-  clearSearch();
-  selectedBudget = budget;
-  const start = frame().state;
-  if (intent !== "compare") algorithm = requested;
-  if (intent === "compare") {
-    comparison = [];
-    comparedLevel = `${level().name} · 当前已移动 ${frame().moves} 步`;
-    showComparison(ui.comparisonResults, comparison);
-    setText(ui.comparisonStatus, `${comparedLevel} · 正在运行 BFS…`);
-    if (location.hash !== "#lab") location.hash = "lab";
-  }
-  let worker: Worker;
-  try {
-    worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-  } catch {
-    handleSearchError(intent);
-    return;
-  }
-  const job: Pending = { worker, intent, algorithm: requested, result: null };
-  pending = job;
-  searchStatus = "搜索中";
-  say("正在计算当前局面，可以随时取消。", "info");
-  worker.onmessage = ({ data }: MessageEvent<SearchMessage>) => {
-    if (pending !== job) return;
-    switch (data.type) {
-      case "started":
-        job.algorithm = data.algorithm;
-        if (intent === "compare") setText(ui.comparisonStatus, `${comparedLevel} · 正在运行 ${algorithmName[data.algorithm]}…`);
-        break;
-      case "progress":
-        if (intent === "compare") {
-          setText(ui.comparisonStatus, `${comparedLevel} · 正在运行 ${algorithmName[data.algorithm]}，已扩展 ${number(data.progress.expanded)} 个局面`);
-        } else {
-          progress = data.progress;
-          updateSearch();
-        }
-        break;
-      case "result":
-        if (intent === "compare") {
-          comparison.push(data.result);
-          showComparison(ui.comparisonResults, comparison);
-        } else job.result = data.result;
-        break;
-      case "done":
-        worker.terminate();
-        pending = null;
-        if (intent === "compare") {
-          setText(ui.comparisonStatus, `${comparedLevel} · 对比完成。耗时为本次浏览器内计算时间。`);
-          searchStatus = "对比完成";
-          say("当前局面已完成三种策略对比。", "info");
-          updateGame();
-        } else if (job.result) finishGameSearch(intent, job.result);
-        else handleSearchError(intent);
-        break;
-      case "error":
-        handleSearchError(intent);
-    }
-  };
-  worker.onerror = () => { if (pending === job) handleSearchError(intent); };
-  worker.onmessageerror = () => { if (pending === job) handleSearchError(intent); };
-  const request: SearchRequest = {
-    board: board(), start, algorithms: intent === "compare" ? ["bfs", "dfs", "iddfs"] : [requested],
-    traceLimit: intent === "trace" ? 240 : 0, ...budget,
-  };
-  worker.postMessage(request);
-  updateGame();
-}
-
-function handleSearchError(intent: Intent): void {
-  stopSearch();
-  searchStatus = "搜索失败";
-  say("求解进程未能完成，请重试。", "warning");
-  if (intent === "compare") setText(ui.comparisonStatus, "对比未能完成，请重试。");
-  updateGame();
+function historyPushHash(hash: string): void {
+  try { window.history.replaceState(null, "", hash); } catch { /* ignore */ }
 }
 
 function navigate(): void {
-  const inLab = location.hash === "#lab";
-  if (inLab && motion?.playing) {
-    motion.playing = false;
-    scheduleMotion();
-    updateMotionControls();
+  const hash = location.hash;
+  const inLesson = hash === "#lesson" || hash.startsWith("#lesson/");
+  const inGame = !inLesson;
+  if (!inGame) closeClearModal();
+  ui.main.hidden = !inGame;
+  ui.lessonPage.hidden = !inLesson;
+  if (inLesson) {
+    const lessonId = hash.startsWith("#lesson/") ? hash.slice("#lesson/".length) : null;
+    if (hash !== lastLessonHash || ui.lessonPage.childElementCount === 0) {
+      lastLessonHash = hash;
+      ensureLesson().open(lessonId, currentEntryLevel());
+    }
+  } else if (lessonShell) {
+    lastLessonHash = "";
+    lessonShell.close();
   }
-  ui.main.hidden = inLab;
-  ui.experiment.hidden = !inLab;
-  for (const [link, current] of [[ui.navGame, !inLab], [ui.navLab, inLab]] as const) {
+  for (const [link, current] of [[ui.navGame, inGame], [ui.navLesson, inLesson]] as const) {
     if (current) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
-  }
-  if (inLab) {
-    refreshLabSummary();
-    if (!benchmarkRequested) {
-      benchmarkRequested = true;
-      void loadBenchmarkData()
-        .then((data) => {
-          benchmarkData = data;
-          if (!ui.experiment.hidden) refreshLabSummary();
-        })
-        .catch(() => {
-          benchmarkRequested = false;
-          if (!buildLabRecords().length) {
-            setText(ui.benchmarkMeta, "基准文件未能加载；在「游戏与搜索」通关后仍会在此汇总你的实测对比。");
-          }
-        });
-    }
   }
 }
 
 for (const button of directionalButtons) button.addEventListener("click", () => handleMove(button.dataset.move as Direction));
-for (const button of algorithmButtons) button.addEventListener("click", () => chooseAlgorithm(button.dataset.algorithm as Algorithm));
 ui.undo.addEventListener("click", undo);
 ui.restart.addEventListener("click", () => reset());
-ui.random.addEventListener("click", renewRandom);
-ui.cancel.addEventListener("click", cancel);
-ui.cancelLab.addEventListener("click", cancel);
-ui.solve.addEventListener("click", () => startSearch("solve"));
-ui.optimal.addEventListener("click", () => startSearch("solve", "iddfs"));
-ui.retry.addEventListener("click", () => startSearch("solve", "iddfs", EXTENDED));
-ui.hint.addEventListener("click", () => startSearch("hint"));
-ui.trace.addEventListener("click", () => startSearch("trace"));
-ui.compare.addEventListener("click", () => startSearch("compare"));
-ui.compareLab.addEventListener("click", () => startSearch("compare"));
-ui.motionPrev.addEventListener("click", () => stepMotion(-1));
-ui.motionNext.addEventListener("click", () => stepMotion(1));
-ui.motionEnd.addEventListener("click", () => { if (motion) seekMotion(motionCount(motion) - 1); });
-ui.motionPosition.addEventListener("input", () => seekMotion(Number(ui.motionPosition.value)));
-ui.motionToggle.addEventListener("click", toggleMotion);
-ui.motionSpeed.addEventListener("change", scheduleMotion);
+ui.random.addEventListener("click", () => renewRandom());
+for (const btn of randomBoxButtons) {
+  btn.addEventListener("click", () => {
+    const count = Number(btn.dataset.randomBoxes) as RandomBoxCount;
+    if (count === 1 || count === 2 || count === 3) renewRandom(count);
+  });
+}
 window.addEventListener("hashchange", navigate);
 window.addEventListener("keydown", (event) => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+  if (document.querySelector(".q-backdrop:not(.is-out)")) return;
   const key = event.key.toLowerCase();
   const target = event.target;
   if (target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName))) return;
-  if (key === "escape") { cancel(); return; }
   if (ui.main.hidden) return;
   if (moveKeys[key]) { event.preventDefault(); handleMove(moveKeys[key]); return; }
   if (event.repeat) return;
-  if (key === " " && motion && !(target instanceof HTMLButtonElement)) {
-    event.preventDefault();
-    toggleMotion();
-  }
-  if (key === "z") undo();
+  if (key === "z" || key === "backspace") undo();
   if (key === "r") reset();
-  if (key === "h") startSearch("hint");
-  if (key === "f") startSearch("solve");
 });
 
-setText(ui.comparisonStatus, "从当前游戏局面开始运行三种策略。");
+function maybeShowEntryPrompt(): void {
+  const hash = location.hash;
+  if (hash && hash !== "#game") return;
+  try {
+    if (sessionStorage.getItem("sokoban-entry-chosen")) return;
+  } catch { /* ignore */ }
+
+  const pick = (mode: "lesson" | "explore") => {
+    try { sessionStorage.setItem("sokoban-entry-chosen", mode); } catch { /* ignore */ }
+    handle.close();
+    if (mode === "lesson") location.hash = "lesson";
+  };
+
+  const body = qh("div", { class: "entry-prompt" },
+    qh("div", { class: "entry-mode-grid" },
+      qButton([
+        qh("span", { class: "entry-mode-badge" }, "推荐新手"),
+        qh("span", { class: "entry-mode-icon", "aria-hidden": "true" }, "🎓"),
+        qh("strong", null, "边玩边学"),
+        qh("p", null, "动手理解局面、DFS、BFS 与多箱拓展"),
+      ], () => pick("lesson"), "entry-mode-card entry-mode-card--lesson"),
+      qButton([
+        qh("span", { class: "entry-mode-badge entry-mode-badge--alt" }, "自由闯关"),
+        qh("span", { class: "entry-mode-icon", "aria-hidden": "true" }, "🧭"),
+        qh("strong", null, "探索模式"),
+        qh("p", null, "2 个经典关 + 1–3 箱随机关，自由推箱挑战"),
+      ], () => pick("explore"), "entry-mode-card entry-mode-card--explore")));
+
+  const handle = qModal(body, {
+    title: "📦 选择模式",
+    className: "q-modal--entry",
+    onClose: () => {
+      try { if (!sessionStorage.getItem("sokoban-entry-chosen")) sessionStorage.setItem("sokoban-entry-chosen", "explore"); } catch { /* ignore */ }
+    },
+  });
+}
+
 updateGame();
 navigate();
+maybeShowEntryPrompt();

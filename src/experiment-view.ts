@@ -2,15 +2,13 @@ import type { Algorithm, SearchResult } from "./core/search.ts";
 
 export const algorithmName: Record<Algorithm, string> = {
   bfs: "BFS",
-  dfs: "随机回溯",
-  iddfs: "最短解回溯",
+  dfs: "DFS",
 };
 
 const statusLabels: Record<Exclude<SearchResult["status"], "solved">, string> = {
   unsolvable: "已证明无解",
   "expansion-limit": "达到扩展上限",
   timeout: "达到时间上限",
-  "depth-limit": "达到深度上限",
   cancelled: "已取消",
 };
 
@@ -58,7 +56,7 @@ type BenchmarkRow = {
 
 export type BenchmarkData = {
   environment: { runtime: string; platform: string; cpu: string };
-  configuration: { repeats: number; limits: { maxExpanded: number; maxTimeMs: number; maxDepth: number } };
+  configuration: { repeats: number; limits: { maxExpanded: number; maxTimeMs: number } };
   rows: BenchmarkRow[];
 };
 
@@ -68,14 +66,13 @@ type ScaleMode = "log" | "linear";
 /* Official morhetz/gruvbox Dark pigment tokens */
 const SERIES_META: Record<SeriesKey, { label: string; short: string; color: string; border: string }> = {
   bfs: { label: "BFS（广度优先）", short: "BFS", color: "#8ec07c", border: "#689d6a" },
-  dfs: { label: "随机回溯（DFS）", short: "随机回溯", color: "#83a598", border: "#458588" },
+  dfs: { label: "DFS（深度优先）", short: "DFS", color: "#83a598", border: "#458588" },
   user: { label: "用户自己", short: "用户自己", color: "#fe8019", border: "#d65d0e" },
 };
 
 const ALGO_COLORS: Record<Algorithm, { color: string; border: string }> = {
   bfs: { color: "#8ec07c", border: "#689d6a" },
   dfs: { color: "#83a598", border: "#458588" },
-  iddfs: { color: "#fb4934", border: "#cc241d" },
 };
 
 const SERIES_ORDER: readonly SeriesKey[] = ["bfs", "dfs", "user"];
@@ -255,108 +252,144 @@ function createHorizontalBarCard(
    1. PER-LEVEL POST-CLEAR COMPARISON PANEL (Shown on #game when a level is won)
    ============================================================================ */
 
-export function showClearSummary(target: HTMLElement, record: LevelSummaryRecord): void {
+export interface ClearSummaryOptions {
+  nextLabel?: string;
+  onNextLevel?: () => void;
+  onEnterLearn?: (hash: string) => void;
+  onClose?: () => void;
+  inModal?: boolean;
+}
+
+export function showClearSummary(
+  target: HTMLElement,
+  record: LevelSummaryRecord,
+  options: ClearSummaryOptions = {},
+): void {
   target.replaceChildren();
 
   const header = make("header", undefined, "clear-summary-head");
   const titleWrap = make("div");
   titleWrap.append(
-    make("p", "LEVEL CLEARED · 本关通关对比", "eyebrow"),
-    make("h2", `${record.levelName} · 计算量与步长对比`),
+    make("h2", `${record.levelName} · 通关总结`),
   );
 
   const actions = make("div", undefined, "clear-summary-actions");
   const badge = make(
     "span",
-    record.user ? "已手动通关" : "自动求解通关 · 未手动通关",
+    record.user ? "手动通关" : "自动通关",
     record.user ? "clear-badge clear-badge--manual" : "clear-badge",
   );
-  const labLink = make("a", "查看各关汇总 →", "summary-link");
-  labLink.href = "#lab";
-  actions.append(badge, labLink);
+  actions.append(badge);
   header.append(titleWrap, actions);
   target.append(header);
 
   if (record.computing && !record.bfs && !record.dfs) {
-    target.append(make("p", "正在从本关起点测算 BFS 与随机回溯的计算量与步长…", "clear-summary-loading"));
-    return;
+    target.append(make("p", "正在计算最短步数…", "clear-summary-loading"));
+  } else {
+    const bfsSteps = record.bfs?.steps ?? null;
+    const dfsSteps = record.dfs?.steps ?? null;
+    const userSteps = record.user?.steps ?? null;
+
+    const grid = make("div", undefined, "two-chart-grid");
+
+    // 仅保留步长对比
+    grid.append(createHorizontalBarCard(
+      "步长对比",
+      "总移动步数",
+      [
+        {
+          label: "BFS",
+          color: SERIES_META.bfs.color,
+          value: bfsSteps,
+          valueText: bfsSteps !== null ? `${number(bfsSteps)} 步` : "—",
+          note: bfsSteps !== null ? "最短解" : undefined,
+          emptyText: record.computing ? "计算中…" : "未完成",
+        },
+        {
+          label: "DFS",
+          color: SERIES_META.dfs.color,
+          value: dfsSteps,
+          valueText: dfsSteps !== null ? `${number(dfsSteps)} 步` : "—",
+          note: dfsSteps !== null && bfsSteps && bfsSteps > 0 ? `${formatRatio(dfsSteps / bfsSteps)} 最短解` : undefined,
+          emptyText: record.computing ? "计算中…" : "未完成",
+        },
+        {
+          label: "你",
+          color: SERIES_META.user.color,
+          value: userSteps,
+          valueText: userSteps !== null ? `${number(userSteps)} 步` : "未手动通关",
+          note: userSteps !== null && bfsSteps && bfsSteps > 0
+            ? (userSteps === bfsSteps ? "最短解" : `+${userSteps - bfsSteps} 步`)
+            : undefined,
+          emptyText: "未手动通关",
+        },
+      ],
+    ));
+
+    let guideTag = "算法揭秘";
+    let guideTitle = "想看看 DFS 和 BFS 怎么解这一关吗？";
+    let guideBody = "进入「边玩边学」，亲手操作队列与栈。";
+
+    if (userSteps !== null && bfsSteps !== null) {
+      const diff = userSteps - bfsSteps;
+      if (diff <= 0) {
+        guideTag = "🎯 达成最短解";
+        guideTitle = `正好 ${number(bfsSteps)} 步，一步不差！`;
+        guideBody = "去「边玩边学」看看 BFS 如何保证每次都找到最短路。";
+      } else if (diff <= 4) {
+        guideTag = "👏 接近最短解";
+        guideTitle = `只比最短解（${number(bfsSteps)} 步）多 ${number(diff)} 步`;
+        guideBody = "去「边玩边学」用 BFS 队列找到最短路径。";
+      } else {
+        guideTag = "🧭 成功通关";
+        guideTitle = `走了 ${number(userSteps)} 步（最短 ${number(bfsSteps)} 步）`;
+        guideBody = "绕路很像 DFS，去「边玩边学」对比 DFS 与 BFS 的区别。";
+      }
+    } else if (userSteps === null) {
+      guideTag = "🤖 自动通关";
+      guideTitle = "想亲手演练一遍算法吗？";
+      guideBody = "去「边玩边学」一步步体验 DFS 与 BFS。";
+    }
+
+    const targetHash = "#lesson/model";
+    const ctaLabel = "🎓 进入边玩边学 →";
+
+    const guideCard = make("div", undefined, "mini-chart-card clear-guide-card");
+    guideCard.append(
+      make("p", guideTag, "clear-guide-tag"),
+      make("h3", guideTitle, "clear-guide-title"),
+      make("p", guideBody, "clear-guide-body"),
+    );
+
+    const btnRow = make("div", undefined, "clear-guide-actions");
+    const guideBtn = make("a", ctaLabel, "clear-guide-btn");
+    guideBtn.href = targetHash;
+    if (options.onEnterLearn) {
+      guideBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        options.onEnterLearn?.(targetHash);
+      });
+    }
+    btnRow.append(guideBtn);
+
+    if (options.onNextLevel) {
+      const nextBtn = make("button", options.nextLabel ?? "下一关 →", "clear-next-btn");
+      nextBtn.type = "button";
+      nextBtn.addEventListener("click", () => options.onNextLevel?.());
+      btnRow.append(nextBtn);
+    }
+
+    if (options.inModal && options.onClose) {
+      const closeBtn = make("button", "留在当前局面", "clear-stay-btn");
+      closeBtn.type = "button";
+      closeBtn.addEventListener("click", () => options.onClose?.());
+      btnRow.append(closeBtn);
+    }
+
+    guideCard.append(btnRow);
+    grid.append(guideCard);
+    target.append(grid);
   }
-
-  const bfsSteps = record.bfs?.steps ?? null;
-  const dfsSteps = record.dfs?.steps ?? null;
-  const userSteps = record.user?.steps ?? null;
-
-  const grid = make("div", undefined, "two-chart-grid");
-
-  // Chart 1: 计算量（扩展局面 / 人工尝试）
-  grid.append(createHorizontalBarCard(
-    "计算量对比",
-    "算法：扩展局面数 · 用户：人工尝试步数",
-    [
-      {
-        label: "BFS",
-        color: SERIES_META.bfs.color,
-        value: record.bfs ? record.bfs.expanded : null,
-        valueText: record.bfs ? `${number(record.bfs.expanded)} 局面` : "—",
-        note: record.bfs?.elapsedMs !== undefined ? ms(record.bfs.elapsedMs) : undefined,
-        emptyText: record.computing ? "测算中…" : "—",
-      },
-      {
-        label: "随机回溯",
-        color: SERIES_META.dfs.color,
-        value: record.dfs ? record.dfs.expanded : null,
-        valueText: record.dfs ? `${number(record.dfs.expanded)} 局面` : "—",
-        note: record.dfs && record.bfs && record.bfs.expanded > 0
-          ? `${formatRatio(record.dfs.expanded / record.bfs.expanded)} BFS`
-          : undefined,
-        emptyText: record.computing ? "测算中…" : "—",
-      },
-      {
-        label: "用户自己",
-        color: SERIES_META.user.color,
-        value: record.user ? record.user.attempts : null,
-        valueText: record.user ? `${number(record.user.attempts)} 次尝试` : "未手动通关",
-        note: record.user ? `含撤销试错 · 推箱 ${record.user.pushes} 次` : undefined,
-        emptyText: "未手动通关",
-      },
-    ],
-  ));
-
-  // Chart 2: 步长（通关总步数）
-  grid.append(createHorizontalBarCard(
-    "步长对比",
-    "从起点到通关的总移动步数",
-    [
-      {
-        label: "BFS",
-        color: SERIES_META.bfs.color,
-        value: bfsSteps,
-        valueText: bfsSteps !== null ? `${number(bfsSteps)} 步` : "—",
-        note: bfsSteps !== null ? "理论最短解" : undefined,
-        emptyText: record.computing ? "测算中…" : "未完成",
-      },
-      {
-        label: "随机回溯",
-        color: SERIES_META.dfs.color,
-        value: dfsSteps,
-        valueText: dfsSteps !== null ? `${number(dfsSteps)} 步` : "—",
-        note: dfsSteps !== null && bfsSteps && bfsSteps > 0 ? `${formatRatio(dfsSteps / bfsSteps)} 最短解` : undefined,
-        emptyText: record.computing ? "测算中…" : "未完成",
-      },
-      {
-        label: "用户自己",
-        color: SERIES_META.user.color,
-        value: userSteps,
-        valueText: userSteps !== null ? `${number(userSteps)} 步` : "未手动通关",
-        note: userSteps !== null && bfsSteps && bfsSteps > 0
-          ? (userSteps === bfsSteps ? "达成最短解" : `多走 ${userSteps - bfsSteps} 步`)
-          : undefined,
-        emptyText: "未手动通关",
-      },
-    ],
-  ));
-
-  target.append(grid);
 }
 
 /* ============================================================================
@@ -538,7 +571,7 @@ function createGroupedMetricChart(
         }
       }
     } else {
-      details.push(["提示", "在「游戏与搜索」手动通关后自动记录"]);
+      details.push(["提示", "在「游戏与教学」手动通关后自动记录"]);
     }
 
     const body = make("div", undefined, "viz-tooltip-rows");
@@ -687,7 +720,7 @@ export function renderLabSummary(
   target.replaceChildren();
 
   if (!records.length) {
-    target.append(make("p", "暂无已通关或基准数据，请先在「游戏与搜索」中通过任意关卡。", "comparison-footnote"));
+    target.append(make("p", "暂无已通关或基准数据，请先在「游戏与教学」中通过任意关卡。", "comparison-footnote"));
     return;
   }
 
@@ -724,7 +757,7 @@ export function renderLabSummary(
   chartsGrid.append(
     createGroupedMetricChart(
       "各关计算量对比",
-      "BFS / 随机回溯：扩展局面数 · 用户：人工尝试步数",
+      "BFS / DFS：扩展局面数 · 用户：人工尝试步数",
       "compute",
       records,
       summaryScale,
@@ -741,7 +774,7 @@ export function renderLabSummary(
   // Concise 1-row-per-level summary table
   const table = make("table", undefined, "experiment-table");
   const thead = table.createTHead().insertRow();
-  for (const col of ["关卡", "来源状态", "BFS（计算量 / 步长）", "随机回溯（计算量 / 步长）", "用户自己（尝试 / 步长）"]) {
+  for (const col of ["关卡", "来源状态", "BFS（计算量 / 步长）", "DFS（计算量 / 步长）", "用户自己（尝试 / 步长）"]) {
     const th = make("th", col);
     th.scope = "col";
     thead.append(th);
@@ -784,7 +817,7 @@ export function renderLabSummary(
 
   const foot = make(
     "p",
-    "在「游戏与搜索」手动或自动通过关卡后，对应关卡会实时同步到此汇总；未通关预置关卡默认展示基准中位数以供参考。",
+    "在「游戏与教学」手动或自动通过关卡后，对应关卡会实时同步到此汇总；未通关预置关卡默认展示基准中位数以供参考。",
     "comparison-footnote",
   );
 
@@ -792,6 +825,8 @@ export function renderLabSummary(
 }
 
 export async function loadBenchmarkData(): Promise<BenchmarkData> {
+  const inline = (globalThis as { __SOKOBAN_BENCHMARK__?: BenchmarkData }).__SOKOBAN_BENCHMARK__;
+  if (inline) return inline;
   const response = await fetch(new URL("./experiment/summary.json", document.baseURI));
   if (!response.ok) throw new Error(String(response.status));
   return response.json() as Promise<BenchmarkData>;

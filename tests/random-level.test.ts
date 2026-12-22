@@ -14,7 +14,7 @@ test("generates deterministic single-box layouts from an explicit seed", () => {
   assert.equal(first.board.width, 7);
   assert.equal(first.board.height, 7);
   assert.notDeepEqual(first.board, generateRandomLevel(43).board);
-  assert.equal(LEVELS.length, 3);
+  assert.equal(LEVELS.length, 2);
 });
 
 test("validates the solution and difficulty over a wide sample of generated rooms", () => {
@@ -36,4 +36,18 @@ test("validates the solution and difficulty over a wide sample of generated room
   }
   assert.ok(layouts.size >= 50);
   assert.equal(occupancy.size, 100);
+});
+
+test("supports configurable 2-box and 3-box solvable random levels", () => {
+  for (const boxCount of [2, 3] as const) {
+    for (let seed = 1; seed <= 8; seed++) {
+      const { board } = generateRandomLevel(seed * 31, boxCount);
+      assert.equal(board.initial.boxes.length, boxCount, `${boxCount} boxes seed ${seed}`);
+      assert.equal(board.goals.length, boxCount, `${boxCount} goals seed ${seed}`);
+      assert.equal(isWon(board, board.initial), false, `${boxCount} not already won seed ${seed}`);
+      const res = solve(board, board.initial, "bfs", { maxExpanded: 50_000, traceLimit: 0 });
+      assert.equal(res.status, "solved", `${boxCount} solvable seed ${seed}`);
+      assert.ok(isWon(board, replay(board, board.initial, res.path).at(-1)!.state));
+    }
+  }
 });

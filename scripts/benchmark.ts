@@ -20,8 +20,8 @@ assert(Number.isSafeInteger(repeats) && repeats >= 1, '--repeats must be a posit
 const out = resolve(values.out);
 
 const limits = { ...DEFAULT_SEARCH_OPTIONS, traceLimit: 0 };
-const strategies: readonly Algorithm[] = ['bfs', 'dfs', 'iddfs'];
-const statuses = ['solved', 'unsolvable', 'expansion-limit', 'timeout', 'depth-limit', 'cancelled'] as const;
+const strategies: readonly Algorithm[] = ['bfs', 'dfs'];
+const statuses = ['solved', 'unsolvable', 'expansion-limit', 'timeout', 'cancelled'] as const;
 const environment = {
   runtime: `Node.js ${process.version}`,
   platform: `${platform()} ${release()}`,
@@ -48,8 +48,8 @@ function writeCsv(name: string, rows: readonly Record<string, unknown>[]): void 
   writeFileSync(join(out, name), `\uFEFF${[columns.join(','), ...lines].join('\r\n')}\r\n`, 'utf8');
 }
 
-function trial(level: typeof LEVELS[number], algorithm: Algorithm, run: number, sequence: number, seed?: number) {
-  const result = solve(level.board, level.board.initial, algorithm, seed === undefined ? limits : { ...limits, seed });
+function trial(level: typeof LEVELS[number], algorithm: Algorithm, run: number, sequence: number) {
+  const result = solve(level.board, level.board.initial, algorithm, limits);
   if (result.status === 'solved') {
     const frames = replay(level.board, level.board.initial, result.path);
     assert.equal(frames.length, result.path.length + 1, 'replay must include the starting state');
@@ -62,7 +62,6 @@ function trial(level: typeof LEVELS[number], algorithm: Algorithm, run: number, 
     algorithm,
     run,
     sequence,
-    seed: seed ?? null,
     status: result.status,
     pathLength: result.status === 'solved' ? result.path.length : null,
     elapsedMs: result.elapsedMs,
@@ -76,17 +75,14 @@ function trial(level: typeof LEVELS[number], algorithm: Algorithm, run: number, 
 
 const raw: ReturnType<typeof trial>[] = [];
 for (const [levelIndex, level] of LEVELS.entries()) {
-  const seedBase = 1_000_000 + levelIndex * 100_000;
   for (const strategy of strategies) {
-    const warmup = strategy === 'dfs' ? { ...limits, seed: seedBase } : limits;
-    solve(level.board, level.board.initial, strategy, warmup);
+    solve(level.board, level.board.initial, strategy, limits);
   }
   for (let run = 1; run <= repeats; run++) {
     const offset = (run - 1 + levelIndex) % strategies.length;
     const order = [...strategies.slice(offset), ...strategies.slice(0, offset)];
     order.forEach((strategy, index) => {
-      const seed = strategy === 'dfs' ? seedBase + run : undefined;
-      raw.push(trial(level, strategy, run, index + 1, seed));
+      raw.push(trial(level, strategy, run, index + 1));
     });
   }
 }
@@ -94,9 +90,9 @@ for (const [levelIndex, level] of LEVELS.entries()) {
 const rows = LEVELS.flatMap(level => {
   const levelTrials = raw.filter(row => row.levelId === level.id);
   const certified = new Set(
-    levelTrials.filter(row => row.algorithm !== 'dfs' && row.pathLength !== null).map(row => row.pathLength!),
+    levelTrials.filter(row => row.algorithm === 'bfs' && row.pathLength !== null).map(row => row.pathLength!),
   );
-  assert(certified.size <= 1, `${level.id}: BFS and IDDFS disagree on shortest path length`);
+  assert(certified.size <= 1, `${level.id}: BFS path lengths should match across runs`);
   const optimum = certified.values().next().value ?? null;
   return strategies.map(algorithm => {
     const trials = levelTrials.filter(row => row.algorithm === algorithm);
@@ -113,8 +109,8 @@ const rows = LEVELS.flatMap(level => {
       runs: trials.length,
       solved: statusCounts.solved,
       unsolvable: statusCounts.unsolvable,
-      limited: statusCounts['expansion-limit'] + statusCounts.timeout + statusCounts['depth-limit'],
-      shortestGuaranteed: algorithm !== 'dfs',
+      limited: statusCounts['expansion-limit'] + statusCounts.timeout,
+      shortestGuaranteed: algorithm === 'bfs',
       pathLength: lengths.length ? median(lengths) : null,
       pathLengthMin: lengths.length ? Math.min(...lengths) : null,
       pathLengthMax: lengths.length ? Math.max(...lengths) : null,
@@ -136,9 +132,9 @@ mkdirSync(out, { recursive: true });
 writeCsv('runs.csv', raw);
 writeCsv('summary.csv', rows.map(({ statusCounts, ...row }) => ({ ...row, ...statusCounts })));
 const summary = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   environment,
-  configuration: { repeats, limits, directions: DIRECTIONS, randomizedStrategy: 'dfs' },
+  configuration: { repeats, limits, directions: DIRECTIONS },
   rows,
 };
 writeFileSync(join(out, 'summary.json'), `${JSON.stringify(summary, null, 2)}\n`, 'utf8');
