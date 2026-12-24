@@ -464,7 +464,36 @@
 /* 开机模式选择弹窗 */
 .q-modal--entry { width: min(100%, 660px); }
 .entry-prompt { display: grid; gap: 14px; }
-.entry-prompt-lead { font-size: 0.92rem; color: var(--fg2); }
+.entry-intro {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg0-h);
+  border: 1px solid var(--bg2);
+}
+.entry-prompt-lead {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--fg1);
+}
+.entry-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.entry-rules span {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--bg1);
+  border: 1px solid var(--bg3);
+  font-size: 0.74rem;
+  font-weight: 650;
+  color: var(--fg3);
+}
 .entry-mode-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
