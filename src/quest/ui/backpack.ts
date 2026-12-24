@@ -24,6 +24,7 @@ export class Backpack {
   private board: Board;
   private opts: { target?: number | null; shards?: readonly number[]; cell?: number };
   private predictHandler: ((index: number) => void) | null = null;
+  private showAll = false;
   static readonly VISIBLE = 9;
 
   constructor(host: HTMLElement, board: Board, opts: { target?: number | null; shards?: readonly number[]; cell?: number; title?: string } = {}) {
@@ -64,9 +65,17 @@ export class Backpack {
 
   /** 与当前栈同步：多出的卡片做“放入”动画，少了的做“取出”动画。 */
   sync(items: CardItem[]): void {
-    // 公共前缀保持不动
+    // 公共前缀保持 DOM 不重建，但同步更新标签与说明（如「栈顶」变化或进入回放模式）
     let common = 0;
-    while (common < items.length && common < this.keys.length && items[common].key === this.keys[common]) common++;
+    while (common < items.length && common < this.keys.length && items[common].key === this.keys[common]) {
+      const card = this.cards[common];
+      const item = items[common];
+      const tagEl = card.querySelector<HTMLElement>(".q-card-tag");
+      if (tagEl && item.label !== undefined) tagEl.textContent = item.label;
+      const reasonEl = card.querySelector<HTMLElement>(".q-card-reason");
+      if (reasonEl && item.reason !== undefined) reasonEl.textContent = item.reason;
+      common++;
+    }
     for (let i = this.cards.length - 1; i >= common; i--) {
       const card = this.cards[i];
       card.classList.add("is-leaving");
@@ -85,11 +94,29 @@ export class Backpack {
     }
     this.cards.forEach((c, i) => {
       c.classList.toggle("is-top", i === this.cards.length - 1);
-      c.classList.toggle("is-buried", this.cards.length - 1 - i >= Backpack.VISIBLE);
+      c.classList.toggle("is-buried", !this.showAll && this.cards.length - 1 - i >= Backpack.VISIBLE);
     });
     this.countEl.textContent = `${items.length} 张`;
-    const hidden = Math.max(0, items.length - Backpack.VISIBLE);
+    const hidden = this.showAll ? 0 : Math.max(0, items.length - Backpack.VISIBLE);
     this.moreEl.textContent = hidden ? `……下面还压着 ${hidden} 张` : "";
+  }
+
+  /** 是否完整展示栈中全部卡片（用于回看解路线的完整倒序栈）。 */
+  setShowAll(on: boolean): void {
+    if (this.showAll === on) return;
+    this.showAll = on;
+    this.cards.forEach((c, i) => {
+      c.classList.toggle("is-buried", !this.showAll && this.cards.length - 1 - i >= Backpack.VISIBLE);
+    });
+    const hidden = this.showAll ? 0 : Math.max(0, this.cards.length - Backpack.VISIBLE);
+    this.moreEl.textContent = hidden ? `……下面还压着 ${hidden} 张` : "";
+  }
+
+  /** 高亮回放中对应的某一张栈卡片（index=0 为栈底）。 */
+  highlightIndex(idx: number | null): void {
+    this.cards.forEach((c, i) => {
+      c.classList.toggle("is-review-cur", idx !== null && i === idx);
+    });
   }
 
   /** 预测模式：卡片可点击，回调参数是卡片在栈中的下标（0 = 栈底）。 */

@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.12.0" },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
@@ -13,7 +15,11 @@
     "benchmark": "node --disable-warning=ExperimentalWarning --experimental-strip-types scripts/benchmark.ts"
   },
   "devDependencies": {
+    "@types/three": "^0.188.0",
     "typescript": "5.9.3",
     "vite": "8.3.8"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
   }
 }

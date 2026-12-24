@@ -80,7 +80,8 @@ export function mountModelLesson(ctx: LessonCtx): LessonInstance {
   const foot = h("div", { class: "ls-foot" });
   ctx.stage.append(stepNav, grid, foot);
 
-  const qb = new QuestBoard(leftCol, board, { tile: "clamp(46px, 5.8vw, 66px)" });
+  const qb = new QuestBoard(leftCol, board, { tile: "clamp(46px, 5.8vw, 66px)", enable3D: true, height3D: 370 });
+  ctx.onDestroy(() => qb.destroy());
   const boardCaption = h("p", { class: "ls-caption" });
   const padWrap = h("div", { class: "ls-pad-wrap" });
   leftCol.append(boardCaption, padWrap);
@@ -108,25 +109,29 @@ export function mountModelLesson(ctx: LessonCtx): LessonInstance {
   const playCoordAnim = () => {
     clearTimer();
     showCoords = false;
-    const openIdx = board.terrain.map((t, i) => (t === "floor" || t === "goal" ? i : -1)).filter((i) => i >= 0);
+    const allIdx = board.terrain.map((t, i) => (t !== "void" ? i : -1)).filter((i) => i >= 0);
     let reveal = 0;
     animTimer = window.setInterval(() => {
       reveal++;
       const m = new Map<number, CellDeco>();
-      for (let k = 0; k < Math.min(reveal, openIdx.length); k++) {
-        const idx = openIdx[k];
+      for (let k = 0; k < Math.min(reveal, allIdx.length); k++) {
+        const idx = allIdx[k];
+        const isWall = board.terrain[idx] === "wall";
         const isDyn = idx === board.initial.player || board.initial.boxes.includes(idx);
-        m.set(idx, { cls: isDyn || k === reveal - 1 ? "ls-coord-tile is-dyn" : "ls-coord-tile", label: String(idx) });
+        const cls = isWall
+          ? k === reveal - 1 ? "ls-coord-tile is-wall is-dyn" : "ls-coord-tile is-wall"
+          : isDyn || k === reveal - 1 ? "ls-coord-tile is-dyn" : "ls-coord-tile";
+        m.set(idx, { cls, label: String(idx) });
       }
       qb.decorate(m);
       sfx("step");
-      if (reveal >= openIdx.length) {
+      if (reveal >= allIdx.length) {
         clearTimer();
         showCoords = true;
         sfx("good");
         renderAll();
       }
-    }, 55);
+    }, 35);
   };
 
   const paintStep0 = () => {
@@ -135,10 +140,13 @@ export function mountModelLesson(ctx: LessonCtx): LessonInstance {
     const deco = new Map<number, CellDeco>();
     if (showCoords) {
       for (let i = 0; i < board.terrain.length; i++) {
-        if (board.terrain[i] === "floor" || board.terrain[i] === "goal") {
-          const isDyn = i === board.initial.player || board.initial.boxes.includes(i);
-          deco.set(i, { cls: isDyn ? "ls-coord-tile is-dyn" : "ls-coord-tile", label: String(i) });
-        }
+        if (board.terrain[i] === "void") continue;
+        const isWall = board.terrain[i] === "wall";
+        const isDyn = i === board.initial.player || board.initial.boxes.includes(i);
+        deco.set(i, {
+          cls: isWall ? "ls-coord-tile is-wall" : isDyn ? "ls-coord-tile is-dyn" : "ls-coord-tile",
+          label: String(i),
+        });
       }
     }
     qb.decorate(deco);
@@ -168,7 +176,7 @@ export function mountModelLesson(ctx: LessonCtx): LessonInstance {
         h("div", { class: "ls-duo-cards" },
           h("div", { class: "ls-mini-box ls-mini-box--static" },
             h("strong", null, "🧱 静态地形（存一次）"),
-            h("p", null, "墙壁、地板、目标点固定不变，给可走格编号即可。")),
+            h("p", null, "墙壁、地板、目标点固定不变，整张棋盘每个格统一编号。")),
           h("div", { class: "ls-mini-box ls-mini-box--dynamic" },
             h("strong", null, "✨ 动态棋子（每步更新）"),
             h("p", null, `只需记：人 ${board.initial.player} 号格 · 箱 ${board.initial.boxes.join("、")} 号格`))),
@@ -190,12 +198,14 @@ export function mountModelLesson(ctx: LessonCtx): LessonInstance {
     pad.setRewind(history.length > 1);
     const deco = new Map<number, CellDeco>();
     for (let i = 0; i < board.terrain.length; i++) {
-      if (board.terrain[i] === "floor" || board.terrain[i] === "goal") {
-        deco.set(i, {
-          cls: i === curState.player || curState.boxes.includes(i) ? "ls-coord-tile is-dyn" : "ls-coord-tile",
-          label: String(i),
-        });
-      }
+      if (board.terrain[i] === "void") continue;
+      const isWall = board.terrain[i] === "wall";
+      deco.set(i, {
+        cls: isWall
+          ? "ls-coord-tile is-wall"
+          : i === curState.player || curState.boxes.includes(i) ? "ls-coord-tile is-dyn" : "ls-coord-tile",
+        label: String(i),
+      });
     }
     qb.setState(curState, false);
     qb.decorate(deco);

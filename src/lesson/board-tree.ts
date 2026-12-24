@@ -72,6 +72,7 @@ function svgEl<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<strin
  */
 export class BoardSearchTree {
   readonly el: HTMLElement;
+  readonly overlayHost: HTMLElement;
   private viewport: HTMLElement;
   private canvas: HTMLElement;
   private zoom: "normal" | "large" = "normal";
@@ -129,7 +130,8 @@ export class BoardSearchTree {
 
     this.canvas = h("div", { class: "bt-canvas" });
     this.viewport = h("div", { class: "bt-viewport" }, this.canvas);
-    this.el = h("div", { class: "bt-root" }, toolbar, this.viewport);
+    this.overlayHost = h("div", { class: "bt-overlay-host" });
+    this.el = h("div", { class: "bt-root" }, toolbar, this.overlayHost, this.viewport);
     host.append(this.el);
 
     this.fsTarget = opts.fullscreenTarget ?? host.closest<HTMLElement>(".ls-bfs-merged") ?? this.el;

@@ -1,4 +1,5 @@
 import type { Board, Direction, State } from "../../core/model.ts";
+import { Board3D, getSavedViewMode, onViewModeChange, setSavedViewMode, type Board3DDeco, type ViewMode } from "../../board-3d.ts";
 import { ARROW } from "../core/maps.ts";
 import { h, replay } from "./dom.ts";
 
@@ -26,6 +27,8 @@ export interface QuestBoardOptions {
   tile?: string;           // CSS --tile-size
   className?: string;
   ariaLabel?: string;
+  enable3D?: boolean;
+  height3D?: number;
 }
 
 export class QuestBoard {
@@ -42,6 +45,11 @@ export class QuestBoard {
   private shardEls = new Map<number, HTMLElement>();
   private clickHandlers: ((cell: number) => void)[] = [];
   private state: State | null = null;
+  private board3d: Board3D | null = null;
+  private modeBtn: HTMLButtonElement | null = null;
+  private unsubMode: (() => void) | null = null;
+  private use3D = false;
+  private lastDeco: Map<number, CellDeco> | null = null;
 
   constructor(host: HTMLElement, board: Board, opts: QuestBoardOptions = {}) {
     this.board = board;
@@ -52,6 +60,32 @@ export class QuestBoard {
     this.el.style.setProperty("--rows", String(board.height));
     this.shell.append(this.el);
     host.append(this.shell);
+
+    if (opts.enable3D) {
+      const b3d = new Board3D(this.shell, {
+        height: opts.height3D ?? 380,
+        onCellClick: (cell) => {
+          for (const fn of this.clickHandlers) fn(cell);
+        },
+      });
+      if (b3d.available) {
+        this.board3d = b3d;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "b3d-mode-pill";
+        btn.title = "切换 3D 立体 / 2D 平面视角";
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          setSavedViewMode(this.use3D ? "2d" : "3d");
+        });
+        this.modeBtn = btn;
+        this.shell.append(btn);
+        this.applyMode(getSavedViewMode());
+        this.unsubMode = onViewModeChange((mode) => this.applyMode(mode));
+      } else {
+        b3d.dispose();
+      }
+    }
 
     this.tiles = board.terrain.map((t) => {
       const tile = h("span", { class: `tile tile--${t}`, "aria-hidden": "true" });
@@ -84,6 +118,34 @@ export class QuestBoard {
       const cell = y * board.width + x;
       for (const fn of this.clickHandlers) fn(cell);
     });
+  }
+
+  private applyMode(mode: ViewMode): void {
+    if (!this.board3d) return;
+    this.use3D = mode === "3d";
+    this.el.hidden = this.use3D;
+    this.board3d.el.hidden = !this.use3D;
+    this.shell.classList.toggle("is-3d", this.use3D);
+    if (this.modeBtn) {
+      this.modeBtn.textContent = this.use3D ? "🧊 3D" : "📐 2D";
+      this.modeBtn.setAttribute("aria-pressed", String(this.use3D));
+    }
+    if (this.use3D) {
+      if (this.state) this.board3d.render(this.board, this.state, true);
+      if (this.lastDeco) this.syncDeco3D(this.lastDeco);
+      this.board3d.syncSize();
+    }
+  }
+
+  private syncDeco3D(map: Map<number, CellDeco>): void {
+    if (!this.board3d) return;
+    const mapped = new Map<number, Board3DDeco>();
+    for (const [cell, d] of map) {
+      const arrowText = d.arrow ? ARROW[d.arrow] : "";
+      const label = [d.label ?? "", arrowText].filter(Boolean).join(" ").trim();
+      mapped.set(cell, { cls: d.cls, label: label || undefined });
+    }
+    this.board3d.decorate(mapped);
   }
 
   private place(el: HTMLElement, cell: number): void {
@@ -127,6 +189,9 @@ export class QuestBoard {
       piece.classList.toggle("piece--placed", this.board.goals.includes(cell));
     }
     this.place(this.player, state.player);
+    if (this.board3d && this.use3D) {
+      this.board3d.render(this.board, state, snap || prev === null);
+    }
     if (snap && prev) replay(this.shell, "is-snapshot");
   }
 
@@ -134,6 +199,8 @@ export class QuestBoard {
 
   /** 声明式更新所有格子的装饰。未出现在 map 中的格子会被清空。 */
   decorate(map: Map<number, CellDeco>): void {
+    this.lastDeco = map;
+    if (this.board3d && this.use3D) this.syncDeco3D(map);
     for (const [cell, slot] of this.slots) {
       if (!map.has(cell) && slot.key !== "") this.applySlot(slot, {});
     }
@@ -196,6 +263,10 @@ export class QuestBoard {
   setCoreLit(on: boolean): void { this.core?.classList.toggle("is-lit", on); }
 
   ripple(cell: number, tone = "blue"): void {
+    if (this.board3d && this.use3D) {
+      const t = tone === "gold" || tone === "green" || tone === "red" ? tone : "blue";
+      this.board3d.ripple(cell, t);
+    }
     const el = this.sprite(`q-ripple q-ripple--${tone}`, cell);
     el.addEventListener("animationend", () => el.remove(), { once: true });
     window.setTimeout(() => el.remove(), 1500);
@@ -217,6 +288,7 @@ export class QuestBoard {
   }
 
   bump(dir: Direction): void {
+    if (this.board3d && this.use3D) this.board3d.bump(dir);
     this.player.dataset.bump = dir;
     replay(this.player, "is-bump");
   }
@@ -230,5 +302,11 @@ export class QuestBoard {
 
   tile(cell: number): HTMLElement { return this.tiles[cell]; }
 
-  destroy(): void { this.shell.remove(); }
+  destroy(): void {
+    this.unsubMode?.();
+    this.unsubMode = null;
+    this.board3d?.dispose();
+    this.board3d = null;
+    this.shell.remove();
+  }
 }

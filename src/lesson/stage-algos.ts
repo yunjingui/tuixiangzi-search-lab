@@ -44,6 +44,63 @@ const BFS_CODE = `function bfs(board, start) {
   }
 }`;
 
+/**
+ * 搜索树左上角空白处的悬浮「步骤详情」下拉菜单：
+ * 默认折叠不占高度、不遮挡搜索树；点击展开查看「这一步效果 / 卡死原因 / 操作路线 / 搜索统计」。
+ */
+function createTreeInfoDropdown(
+  host: HTMLElement,
+  parts: {
+    effectBar: HTMLElement;
+    deadReasonBox: HTMLElement;
+    trailBox: HTMLElement;
+    stateTag: HTMLElement;
+  },
+) {
+  let open = false;
+  const badge = h("span", { class: "ls-info-drop-badge" }, "就绪");
+  const arrow = h("span", { class: "ls-info-drop-caret", "aria-hidden": "true" }, "▾");
+  const trigger = button(
+    [h("span", null, "📋 步骤详情"), badge, arrow],
+    () => setOpen(!open),
+    "ls-info-drop-btn",
+    { "aria-expanded": "false" },
+  );
+  const panel = h("div", { class: "ls-info-drop-panel", hidden: true },
+    parts.deadReasonBox,
+    parts.effectBar,
+    parts.trailBox,
+    parts.stateTag);
+  const root = h("div", { class: "ls-info-drop" }, trigger, panel);
+  host.append(root);
+
+  const setOpen = (next: boolean) => {
+    open = next;
+    panel.hidden = !open;
+    root.classList.toggle("is-open", open);
+    trigger.setAttribute("aria-expanded", String(open));
+    arrow.textContent = open ? "▴" : "▾";
+  };
+
+  const onDocClick = (e: MouseEvent) => {
+    if (!open) return;
+    if (e.target instanceof Node && !root.contains(e.target)) setOpen(false);
+  };
+  document.addEventListener("pointerdown", onDocClick);
+
+  return {
+    updateBadge(text: string, tone: "normal" | "warn" | "gold" = "normal") {
+      badge.textContent = text;
+      trigger.dataset.tone = tone;
+    },
+    close() { setOpen(false); },
+    destroy() {
+      document.removeEventListener("pointerdown", onDocClick);
+      root.remove();
+    },
+  };
+}
+
 // ============================================================================
 // 第 2 课：边玩边学 DFS（与 BFS 统一的高阶交互：入口关卡动态实例 + 焦点/子集/路径放大树
 //         + 右侧单列探索背包栈 + 阻挡/已走过诊断 + 手动根→终点回放 + 全路径大棋盘通关）
@@ -76,6 +133,7 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
   let goalNode: AlgoTreeNode | null = null;
   let solutionChain: AlgoTreeNode[] = [];
   let reviewStep = 0;
+  let reviewSideTab: "board" | "stack" = "board";
   let lastReviewBoardStep = -1;
   let reviewAutoTimer = 0;
   let reviewAutoPlaying = false;
@@ -123,6 +181,7 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
     goalNode = null;
     solutionChain = [];
     reviewStep = 0;
+    reviewSideTab = "board";
     walkIdx = 0;
     softMessage = null;
     lastRippleKey = null;
@@ -171,16 +230,18 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
   mergedGrid.append(mainPanel, sidePanel);
 
   const boardTree = new BoardSearchTree(mainPanel, board, dead, { mode: "dfs", fullscreenTarget: mergedGrid });
-  ctx.onDestroy(() => {
-    stopReviewAuto();
-    boardTree.destroy();
-    clearAllFlyCards();
-  });
   const effectBar = h("div", { class: "ls-effect-bar", hidden: true });
   const dirHintsBar = h("div", { class: "ls-dir-hints", hidden: true });
   const deadReasonBox = h("div", { class: "ls-dead-reason", hidden: true });
   const trailBox = h("div", { class: "ls-trail-box" });
   const stateTag = h("div", { class: "ls-fingerprint ls-fingerprint--sm" });
+  const infoDrop = createTreeInfoDropdown(boardTree.overlayHost, { effectBar, deadReasonBox, trailBox, stateTag });
+  ctx.onDestroy(() => {
+    stopReviewAuto();
+    infoDrop.destroy();
+    boardTree.destroy();
+    clearAllFlyCards();
+  });
 
   // 简洁「▶ 开始」 + 深入/回溯/自动补全 + 手动根→终点回放控件
   const startBtn = button("▶ 开始", () => startExplore(), "q-btn q-btn--primary ls-start-btn");
@@ -206,35 +267,47 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
 
   const resetBtn = button("↻ 重开", () => resetDfs(), "q-btn q-btn--ghost");
 
-  const controlStrip = h("div", { class: "ls-bfs-controls" },
-    effectBar,
-    deadReasonBox,
+  const controlStrip = h("div", { class: "ls-bfs-controls ls-bfs-controls--compact" },
     dirHintsBar,
     reviewBar,
-    h("div", { class: "ls-bfs-meta-row" }, trailBox, stateTag),
     h("div", { class: "ls-pad-wrap" }, startBtn, pad.el, backToTopBtn, rewindBtn, autoCompleteBtn, resetBtn));
   mainPanel.append(controlStrip);
 
   // 右侧栏 A：单列探索背包（栈 · 后进先出 · 一行一个局面）
+  const toBoardBtn = button("🌟 返回路线图", () => { reviewSideTab = "board"; sfx("click"); sync(); }, "ls-side-switch-btn");
+  toBoardBtn.hidden = true;
+  const stackRevNote = h("p", { class: "ls-stack-rev-note", hidden: true }, "💡 栈底(起点) → 栈顶(终点)；依次弹栈正是解路线的倒序！");
   const stackWrap = h("div", { class: "ls-side-queue-wrap ls-side-stack-wrap" },
-    h("h4", { class: "ls-panel-title" }, "栈 · 后进先出"));
+    h("div", { class: "ls-review-head-row" },
+      h("h4", { class: "ls-panel-title" }, "栈 · 后进先出"),
+      toBoardBtn),
+    stackRevNote);
   const stackCell = Math.max(5, Math.min(8, Math.floor(48 / Math.max(board.width, board.height))));
   const pack = new Backpack(stackWrap, board, { cell: stackCell, title: "DFS 探索背包" });
+  pack.setPredict((idx) => {
+    if (phase === "review-solution" && idx >= 0 && idx < solutionChain.length) {
+      stopReviewAuto();
+      applyReviewStep(idx);
+    }
+  });
 
-  // 右侧栏 B：找到终点后，用户点上一步/下一步时实时联动展示对应棋盘图！
+  // 右侧栏 B：找到终点后，用户点上一步/下一步时实时联动展示对应棋盘图（可一键切换回看此时的栈！）
   const reviewLiveCard = h("div", { class: "ls-review-live", hidden: true });
-  const reviewLiveTitle = h("h4", { class: "ls-panel-title" }, "🌟 DFS 路线实时对应图");
+  const toStackBtn = button("🎒 切换看栈", () => { reviewSideTab = "stack"; sfx("click"); sync(); }, "ls-side-switch-btn");
+  const reviewLiveHead = h("div", { class: "ls-review-head-row" },
+    h("h4", { class: "ls-panel-title" }, "🌟 DFS 路线实时对应图"),
+    toStackBtn);
   const reviewLiveStepDesc = h("p", { class: "ls-review-desc" });
   const reviewBoardHost = h("div", { class: "ls-review-board-wrap" });
   const reviewTileSize = `clamp(34px, ${Math.max(3.6, Math.min(5.2, 32 / Math.max(board.width, board.height))).toFixed(1)}vw, ${Math.max(36, Math.min(52, Math.floor(290 / Math.max(board.width, board.height))))}px)`;
-  const reviewBoard = new QuestBoard(reviewBoardHost, board, { tile: reviewTileSize });
+  const reviewBoard = new QuestBoard(reviewBoardHost, board, { tile: reviewTileSize, enable3D: true, height3D: 250 });
   const reviewPrevBtnSide = button("⬅ 上一步", () => stepReview(-1), "q-btn q-btn--ghost");
   const reviewNextBtnSide = button("下一步 ➡", () => stepReview(1), "q-btn q-btn--gold");
   const reviewSideNav = h("div", { class: "ls-review-side-nav" }, reviewPrevBtnSide, reviewNextBtnSide);
   const reviewLiveFoot = h("div", { class: "ls-review-live-foot" });
   const reviewEnterBtnSide = button("🎯 进入全路径解法大棋盘通关 →", () => enterOptimalBoard(), "q-btn q-btn--green ls-enter-opt-btn");
   reviewEnterBtnSide.hidden = true;
-  reviewLiveCard.append(reviewLiveTitle, reviewLiveStepDesc, reviewBoardHost, reviewSideNav, reviewLiveFoot, reviewEnterBtnSide);
+  reviewLiveCard.append(reviewLiveHead, reviewLiveStepDesc, reviewBoardHost, reviewSideNav, reviewLiveFoot, reviewEnterBtnSide);
 
   sidePanel.append(reviewLiveCard, stackWrap);
 
@@ -243,7 +316,11 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
   const optRibbon = h("div", { class: "ls-opt-ribbon" });
   const optBoardHost = h("div", { class: "ls-opt-board-wrap" });
   const optTileSize = `clamp(44px, ${Math.max(5.0, Math.min(7.2, 46 / Math.max(board.width, board.height))).toFixed(1)}vw, ${Math.max(52, Math.min(78, Math.floor(470 / Math.max(board.width, board.height))))}px)`;
-  const optBoard = new QuestBoard(optBoardHost, board, { tile: optTileSize });
+  const optBoard = new QuestBoard(optBoardHost, board, { tile: optTileSize, enable3D: true, height3D: 430 });
+  ctx.onDestroy(() => {
+    reviewBoard.destroy();
+    optBoard.destroy();
+  });
   const optPad = makeMovePad((d) => stepOptimalWalk(d));
   const optNextBtn = button("👣 沿着箭头走下一步", () => stepOptimalWalk(), "q-btn q-btn--green");
   const optReplayTreeBtn = button("🌳 回到搜索树逐步回看", () => enterReviewSolution(0), "q-btn q-btn--ghost");
@@ -391,6 +468,7 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
     stopReviewAuto();
     phase = "review-solution";
     reviewStep = Math.max(0, Math.min(solutionChain.length - 1, startIdx));
+    reviewSideTab = "board";
     inspectKey = null;
     justBornKeys = new Set();
     justDoneKey = null;
@@ -497,6 +575,7 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
     }
     goalNode = lastNode;
     solutionChain = trailOf(lastNode.key);
+    stack = solutionChain.map((n) => n.key);
     sfx("good");
     enterReviewSolution(0, true);
   };
@@ -511,6 +590,13 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
     softMessage = null;
     sfx("good");
     sync();
+  };
+
+  const debugAutoComplete = () => {
+    if (phase === "idle") phase = "explore";
+    if (phase !== "explore") return;
+    infoDrop.close();
+    autoCompleteToGoal();
   };
 
   const doRewind = () => {
@@ -1040,9 +1126,12 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
       dirHintsBar.hidden = true;
     }
 
-    // 右侧栏切换：探索期显示单列背包栈；根→终点手动回放期显示实时对应图
-    reviewLiveCard.hidden = !inReview;
-    stackWrap.hidden = inReview;
+    // 右侧栏切换：探索期显示单列背包栈；根→终点手动回放期可在「实时对应图 ↔ 栈（倒序解）」间切换！
+    const showReviewStack = inReview && reviewSideTab === "stack";
+    reviewLiveCard.hidden = !inReview || showReviewStack;
+    stackWrap.hidden = inReview && !showReviewStack;
+    toBoardBtn.hidden = !inReview;
+    stackRevNote.hidden = !showReviewStack;
 
     if (inReview) {
       const isAtGoal = reviewStep === solutionChain.length - 1;
@@ -1082,8 +1171,19 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
             ? `🌟 根节点 → 终点手动展示：第 ${reviewStep} / ${solutionChain.length - 1} 步`
             : `栈深 ${stack.length} · 回溯 ${backtracks} 次 · 树上已展开 ${nodes.size} 个棋盘`),
       );
+      infoDrop.updateBadge(
+        focusNode.deadTitle
+          ? `⚠️ ${focusNode.deadTitle.slice(0, 6)}`
+          : phase === "idle"
+            ? "就绪"
+            : inReview
+              ? `回放 ${reviewStep}/${solutionChain.length - 1}`
+              : `栈深 ${stack.length} · 回溯 ${backtracks}`,
+        focusNode.deadTitle ? "warn" : inReview ? "gold" : "normal",
+      );
     }
 
+    pack.setShowAll(showReviewStack);
     if (!inReview) {
       pack.sync(stack.map((k, idx) => {
         const n = nodes.get(k)!;
@@ -1097,6 +1197,20 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
           reason: n.deadTitle ? `${n.deadTitle}：${n.deadDetail}` : `人${n.state.player} · 箱${n.state.boxes.join(",")}`,
         };
       }));
+      pack.highlightIndex(null);
+    } else if (showReviewStack) {
+      pack.sync(solutionChain.map((n, idx) => {
+        const isTop = idx === solutionChain.length - 1;
+        const dirLabel = n.dir ? `${ARROW[n.dir]}${DIR_NAME[n.dir]}${n.pushed ? "推" : ""}` : "起点";
+        return {
+          key: n.key,
+          state: n.state,
+          dead: false,
+          label: isTop ? `★栈顶终点 · ${dirLabel}` : idx === reviewStep ? `👀当前 · ${dirLabel}` : dirLabel,
+          reason: `人${n.state.player} · 箱${n.state.boxes.join(",")}（弹栈第 ${solutionChain.length - idx} 个）`,
+        };
+      }));
+      pack.highlightIndex(reviewStep);
     }
 
     startBtn.hidden = phase !== "idle";
@@ -1132,6 +1246,7 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
   return {
     onKey(e) {
       const k = e.key.toLowerCase();
+      if (k === "h") { debugAutoComplete(); return true; }
       if (phase === "review-solution") {
         if (k === "arrowleft" || k === "a") { stepReview(-1); return true; }
         if (k === "arrowright" || k === "d" || k === " ") { stepReview(1); return true; }
@@ -1211,6 +1326,36 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
   let inspectKey: string | null = null;
   let lastEffects: { tone: "blue" | "green" | "gold" | "red"; text: string }[] = [];
   let cachedDfsSteps: number | null = null;
+  let sealedMaxDepth = -1;
+  let lastSealMsg: string | null = null;
+
+  /** 预计算真实 BFS 每层的全部局面数（上限 4000 态，<3ms），用于封层账本与一键补全后的准确展示。 */
+  const trueLayerCounts = (() => {
+    const counts = new Map<number, number>([[0, 1]]);
+    const seen = new Set<string>([stateKey(board.initial)]);
+    const q: { state: State; depth: number }[] = [{ state: board.initial, depth: 0 }];
+    let head = 0;
+    let goalDepth = Infinity;
+    while (head < q.length && seen.size < 4000) {
+      const cur = q[head++];
+      if (cur.depth >= goalDepth) break;
+      for (const dir of ORDER) {
+        const m = move(board, cur.state, dir);
+        if (!m) continue;
+        const k = stateKey(m.state);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        const nd = cur.depth + 1;
+        counts.set(nd, (counts.get(nd) ?? 0) + 1);
+        if (isWon(board, m.state)) {
+          goalDepth = Math.min(goalDepth, nd);
+        } else if (!dead.has(m.state.boxes[0]) || m.state.boxes.length > 1) {
+          q.push({ state: m.state, depth: nd });
+        }
+      }
+    }
+    return counts;
+  })();
 
   const stopReviewAuto = () => {
     if (reviewAutoTimer) { window.clearTimeout(reviewAutoTimer); reviewAutoTimer = 0; }
@@ -1247,6 +1392,8 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
     justDoneKey = null;
     inspectKey = null;
     lastEffects = [];
+    sealedMaxDepth = -1;
+    lastSealMsg = null;
   };
   initRoot();
 
@@ -1278,6 +1425,7 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
   };
 
   const banner = h("div", { class: "ls-narrator ls-narrator--bfs" });
+  const layerLedger = h("div", { class: "ls-layer-ledger", hidden: true });
   const quizHost = h("div");
 
   // 视图 A：树与右侧栏（探索时为单列队列；根→终点手动回放时实时展示当前步对应棋盘图！）
@@ -1287,16 +1435,18 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
   mergedGrid.append(mainPanel, sidePanel);
 
   const boardTree = new BoardSearchTree(mainPanel, board, dead, { mode: "bfs", fullscreenTarget: mergedGrid });
-  ctx.onDestroy(() => {
-    stopReviewAuto();
-    boardTree.destroy();
-    clearAllFlyCards();
-  });
   const effectBar = h("div", { class: "ls-effect-bar", hidden: true });
   const dirHintsBar = h("div", { class: "ls-dir-hints", hidden: true });
   const deadReasonBox = h("div", { class: "ls-dead-reason", hidden: true });
   const trailBox = h("div", { class: "ls-trail-box" });
   const stateTag = h("div", { class: "ls-fingerprint ls-fingerprint--sm" });
+  const infoDrop = createTreeInfoDropdown(boardTree.overlayHost, { effectBar, deadReasonBox, trailBox, stateTag });
+  ctx.onDestroy(() => {
+    stopReviewAuto();
+    infoDrop.destroy();
+    boardTree.destroy();
+    clearAllFlyCards();
+  });
 
   // 简洁的「▶ 开始」按钮 + 手动探索 / 手动根→终点回放控件
   const startBtn = button("▶ 开始", () => startExplore(), "q-btn q-btn--blue ls-start-btn");
@@ -1324,12 +1474,9 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
 
   const resetBtn = button("↻ 重开", () => resetBfs(), "q-btn q-btn--ghost");
 
-  const controlStrip = h("div", { class: "ls-bfs-controls" },
-    effectBar,
-    deadReasonBox,
+  const controlStrip = h("div", { class: "ls-bfs-controls ls-bfs-controls--compact" },
     dirHintsBar,
     reviewBar,
-    h("div", { class: "ls-bfs-meta-row" }, trailBox, stateTag),
     h("div", { class: "ls-pad-wrap" }, startBtn, pad.el, backToFrontBtn, skipDeadBtn, doneFrontBtn, autoCompleteBtn, resetBtn));
   mainPanel.append(controlStrip);
 
@@ -1342,7 +1489,7 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
   const reviewLiveStepDesc = h("p", { class: "ls-review-desc" });
   const reviewBoardHost = h("div", { class: "ls-review-board-wrap" });
   const reviewTileSize = `clamp(34px, ${Math.max(3.6, Math.min(5.2, 32 / Math.max(board.width, board.height))).toFixed(1)}vw, ${Math.max(36, Math.min(52, Math.floor(290 / Math.max(board.width, board.height))))}px)`;
-  const reviewBoard = new QuestBoard(reviewBoardHost, board, { tile: reviewTileSize });
+  const reviewBoard = new QuestBoard(reviewBoardHost, board, { tile: reviewTileSize, enable3D: true, height3D: 250 });
   const reviewLiveFoot = h("div", { class: "ls-review-live-foot" });
   const reviewPrevBtnSide = button("⬅ 上一步", () => stepReview(-1), "q-btn q-btn--ghost");
   const reviewNextBtnSide = button("下一步 ➡", () => stepReview(1), "q-btn q-btn--gold");
@@ -1358,7 +1505,11 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
   const optRibbon = h("div", { class: "ls-opt-ribbon" });
   const optBoardHost = h("div", { class: "ls-opt-board-wrap" });
   const optTileSize = `clamp(44px, ${Math.max(5.0, Math.min(7.2, 46 / Math.max(board.width, board.height))).toFixed(1)}vw, ${Math.max(52, Math.min(78, Math.floor(470 / Math.max(board.width, board.height))))}px)`;
-  const optBoard = new QuestBoard(optBoardHost, board, { tile: optTileSize });
+  const optBoard = new QuestBoard(optBoardHost, board, { tile: optTileSize, enable3D: true, height3D: 430 });
+  ctx.onDestroy(() => {
+    reviewBoard.destroy();
+    optBoard.destroy();
+  });
   const optPad = makeMovePad((d) => stepOptimalWalk(d));
   const optNextBtn = button("👣 沿着箭头走下一步", () => stepOptimalWalk(), "q-btn q-btn--green");
   const optReplayTreeBtn = button("🌳 回到搜索树逐步回看", () => enterReviewSolution(0), "q-btn q-btn--ghost");
@@ -1472,7 +1623,7 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
       ? button("第 04 课：一关→二关（单箱拓展到双箱） →", () => { ctx.onComplete(); ctx.goNext(); }, "q-btn q-btn--primary")
       : button("🧭 完成本关学习，返回探索模式", () => { ctx.onComplete(); ctx.onBackToGame(); }, "q-btn q-btn--primary"));
 
-  ctx.stage.append(banner, quizHost, mergedGrid, optimalStage, foot);
+  ctx.stage.append(banner, quizHost, mergedGrid, optimalStage, layerLedger, foot);
 
   const maybeShowQueueQuiz = () => {
     if (queueQuizShown || expandedCount < 3) return;
@@ -1508,8 +1659,8 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
     sync();
   };
 
-  /** 用户试图走向一个「已探索过」的局面时，弹出提示窗明确阻止！ */
-  const showVisitedBlockModal = (dir: Direction, existing: BfsUserNode) => {
+  /** 用户试图走向一个「已探索过」的局面时，弹出提示窗明确阻止！若本局面已无未探方向，确认后直接进入下一种情况。 */
+  const showVisitedBlockModal = (dir: Direction, existing: BfsUserNode, noMoreNew: boolean) => {
     sfx("bump");
     const m = modal([
       h("div", { class: "ls-visited-modal" },
@@ -1518,9 +1669,92 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
           h("p", null, `你刚刚尝试向「${ARROW[dir]} ${DIR_NAME[dir]}」移动，到达【人物 ${existing.state.player} 号格 · 箱子 ${existing.state.boxes.join(",")} 号格】。`),
           h("p", { class: "ls-visited-hl" }, `这个局面早在树上的「第 ${existing.depth} 层」就已经走过了！`),
           h("p", { class: "ls-visited-trail" }, `已有最短到达路线（${existing.depth} 步）：${formatTrail(existing.key)}`),
-          h("p", { class: "q-side-note" }, "重复走回已经探索过的局面不仅浪费步数，还可能覆盖更短的步数记录——因此 BFS 直接阻止并去重跳过！"))),
+          h("p", { class: "q-side-note" }, noMoreNew
+            ? "当前局面四周能走出的情况都已探索过，点击确认即可出队进入队列里的下一种情况！"
+            : "重复走回已经探索过的局面不仅浪费步数，还可能覆盖更短的步数记录——因此 BFS 直接阻止并去重跳过！"))),
     ], { title: "↺ 这个局面已经走过了 · 已阻止重复进入", className: "q-modal--visited" });
-    m.foot.append(button("明白了，试探其他方向", () => m.close(), "q-btn q-btn--primary"));
+    if (noMoreNew) {
+      m.foot.append(button("确认，进入下一种情况 →", () => {
+        m.close();
+        finishCurrentFront();
+      }, "q-btn q-btn--primary"));
+    } else {
+      m.foot.append(button("明白了，试探其他方向", () => m.close(), "q-btn q-btn--primary"));
+    }
+  };
+
+  /** 检查刚出队的旧层是否已经 100% 清空，触发「封层盖章」时刻！ */
+  const checkLayerSeal = (oldDepth: number): boolean => {
+    const nextDepth = queue[0] ? nodes.get(queue[0])!.depth : oldDepth + 1;
+    if (nextDepth > oldDepth && oldDepth > sealedMaxDepth) {
+      sealedMaxDepth = oldDepth;
+      let count = 0;
+      for (const n of nodes.values()) if (n.depth === oldDepth) count++;
+      lastSealMsg = `🔒 第 ${oldDepth} 层封层！所有 ${oldDepth} 步局面（${count} 种）均无解 → 正式进入第 ${nextDepth} 层`;
+      sfx("achieve");
+      return true;
+    }
+    return false;
+  };
+
+  /** 渲染顶部「按步数排除进度条（封层账本）」，直观证明为何首次命中必是最短解。 */
+  const renderLayerLedger = () => {
+    if (phase === "idle") {
+      layerLedger.hidden = true;
+      return;
+    }
+    layerLedger.hidden = false;
+    const isSolved = phase === "review-solution" || phase === "optimal-board" || phase === "won";
+    const goalDepth = solutionChain.length > 0 ? solutionChain.length - 1 : -1;
+    const front = queue[0] ? nodes.get(queue[0]) ?? null : null;
+    const frontDepth = front?.depth ?? -1;
+
+    const discoveredByDepth = new Map<number, number>();
+    const waitingByDepth = new Map<number, number>();
+    let maxDepth = 0;
+    for (const n of nodes.values()) {
+      discoveredByDepth.set(n.depth, (discoveredByDepth.get(n.depth) ?? 0) + 1);
+      if (n.depth > maxDepth) maxDepth = n.depth;
+    }
+    for (const k of queue) {
+      const n = nodes.get(k);
+      if (n) waitingByDepth.set(n.depth, (waitingByDepth.get(n.depth) ?? 0) + 1);
+    }
+    if (isSolved && goalDepth > maxDepth) maxDepth = goalDepth;
+
+    const pills: HTMLElement[] = [];
+    for (let d = 0; d <= maxDepth; d++) {
+      if (isSolved && d > goalDepth) break;
+      const disc = discoveredByDepth.get(d) ?? 0;
+      const wait = waitingByDepth.get(d) ?? 0;
+      const checked = Math.max(0, disc - wait);
+      const trueTotal = trueLayerCounts.get(d);
+      const shownTotal = Math.max(disc, trueTotal ?? disc);
+
+      if (isSolved && d === goalDepth) {
+        pills.push(h("span", { class: "ls-ledger-pill is-goal" }, `★ ${d}步 · 首次命中`));
+      } else if ((isSolved && d < goalDepth) || (!isSolved && frontDepth > d)) {
+        const cnt = isSolved ? shownTotal : disc;
+        pills.push(h("span", { class: "ls-ledger-pill is-sealed", title: `第 ${d} 层的全部 ${cnt} 种走法已排查完毕，无一通关` }, `✓ ${d}步 · ${cnt}全查无解`));
+      } else if (!isSolved && d === frontDepth) {
+        pills.push(h("span", { class: "ls-ledger-pill is-active" }, `🌊 ${d}步 · 查 ${checked}/${disc}`));
+      } else {
+        pills.push(h("span", { class: "ls-ledger-pill is-queued" }, `🔒 ${d}步 · 排 ${wait}个`));
+      }
+    }
+
+    const showToast = phase === "explore" && lastSealMsg;
+    const solvedNote = isSolved && goalDepth >= 1
+      ? `🏆 0~${goalDepth - 1}步全排除无解 → ${goalDepth}步必最短`
+      : null;
+
+    layerLedger.replaceChildren(
+      h("div", { class: "ls-ledger-row" },
+        h("span", { class: "ls-ledger-title" }, "📋 按步排除账本"),
+        h("div", { class: "ls-ledger-pills" }, ...pills),
+        ...(showToast ? [h("span", { class: "ls-seal-inline" }, lastSealMsg!)] : []),
+        ...(solvedNote ? [h("span", { class: "ls-seal-inline is-solved" }, solvedNote)] : [])),
+    );
   };
 
   const finishCurrentFront = () => {
@@ -1531,6 +1765,7 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
     const outFromRect = dock.getCardRect(oldKey);
     queue.shift();
     expandedCount++;
+    const sealed = checkLayerSeal(oldNode.depth);
     softMessage = null;
     inspectKey = null;
     justBornKeys = new Set();
@@ -1543,9 +1778,13 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
       oldNode.deadTitle
         ? { tone: "red", text: `✂️ 队首卡死节点（${oldNode.deadTitle}）出队剪枝，飞回搜索树标注` }
         : { tone: "green", text: `🚀 第 ${oldNode.depth} 层队首（人${oldNode.state.player}·箱${oldNode.state.boxes.join(",")}）已探完出队` },
-      ...(nextNode ? [{ tone: "gold" as const, text: `🎯 队列前进！焦点切换到下一队首：第 ${nextNode.depth} 层（人${nextNode.state.player}·箱${nextNode.state.boxes.join(",")}）` }] : []),
+      ...(sealed && lastSealMsg
+        ? [{ tone: "gold" as const, text: lastSealMsg }]
+        : nextNode
+          ? [{ tone: "gold" as const, text: `🎯 队列前进！焦点切换到下一队首：第 ${nextNode.depth} 层（人${nextNode.state.player}·箱${nextNode.state.boxes.join(",")}）` }]
+          : []),
     ];
-    sfx("pop");
+    if (!sealed) sfx("pop");
     maybeShowQueueQuiz();
     sync();
     if (outFromRect) {
@@ -1696,6 +1935,13 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
     sync();
   };
 
+  const debugAutoComplete = () => {
+    if (phase === "idle") phase = "explore";
+    if (phase !== "explore") return;
+    infoDrop.close();
+    autoCompleteToGoal();
+  };
+
   const handleUserProbe = (dir: Direction) => {
     if (phase === "optimal-board") {
       stepOptimalWalk(dir);
@@ -1739,8 +1985,9 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
     const nextKey = stateKey(m.state);
     const existing = nodes.get(nextKey);
     if (existing) {
+      const noMoreNew = remainingNewDirs(front).length === 0;
       lastEffects = [{ tone: "gold", text: `↺ 阻止重复：向「${ARROW[dir]}${DIR_NAME[dir]}」到达的局面在第 ${existing.depth} 层已经走过了！` }];
-      showVisitedBlockModal(dir, existing);
+      showVisitedBlockModal(dir, existing, noMoreNew);
       sync();
       return;
     }
@@ -1796,9 +2043,12 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
       dequeuedFrontRect = dock.getCardRect(front.key);
       queue.shift();
       expandedCount++;
+      const sealed = checkLayerSeal(front.depth);
       justDoneKey = front.key;
       maybeShowQueueQuiz();
-      if (queue.length > 0) {
+      if (sealed && lastSealMsg) {
+        effects.push({ tone: "gold", text: lastSealMsg });
+      } else if (queue.length > 0) {
         const nextFront = nodes.get(queue[0])!;
         effects.push({ tone: "gold", text: `🎯 第 ${front.depth} 层队首所有新方向探完出队 → 自动聚焦下一队首（第 ${nextFront.depth} 层）` });
       }
@@ -2059,6 +2309,7 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
   };
 
   const sync = () => {
+    renderLayerLedger();
     const inOptimal = phase === "optimal-board" || phase === "won";
     const inReview = phase === "review-solution";
     mergedGrid.hidden = inOptimal;
@@ -2219,6 +2470,16 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
             ? `🌟 根节点 → 终点手动展示：第 ${reviewStep} / ${solutionChain.length - 1} 步`
             : `候车排队 ${queue.length} · 树上已展开 ${nodes.size} 个棋盘${front && !front.deadTitle ? ` · 本节点待探 ${openDirs.length} 方向` : " · 队首卡死"}`),
       );
+      infoDrop.updateBadge(
+        focusNode.deadTitle
+          ? `⚠️ ${focusNode.deadTitle.slice(0, 6)}`
+          : phase === "idle"
+            ? "就绪"
+            : inReview
+              ? `回放 ${reviewStep}/${solutionChain.length - 1}`
+              : `第${focusNode.depth}层 · 排队 ${queue.length}`,
+        focusNode.deadTitle ? "warn" : inReview ? "gold" : "normal",
+      );
     }
 
     if (!inReview) {
@@ -2267,6 +2528,7 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
   return {
     onKey(e) {
       const k = e.key.toLowerCase();
+      if (k === "h") { debugAutoComplete(); return true; }
       if (phase === "review-solution") {
         if (k === "arrowleft" || k === "a") { stepReview(-1); return true; }
         if (k === "arrowright" || k === "d" || k === " ") { stepReview(1); return true; }

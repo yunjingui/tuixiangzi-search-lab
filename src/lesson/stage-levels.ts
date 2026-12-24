@@ -52,7 +52,8 @@ export function mountLevel2Lesson(ctx: LessonCtx): LessonInstance {
   const rightCol = h("div", { class: "ls-col ls-col--inspector" });
   split.append(leftCol, rightCol);
 
-  const qb = new QuestBoard(leftCol, b2, { tile: "clamp(40px, 5vw, 56px)" });
+  const qb = new QuestBoard(leftCol, b2, { tile: "clamp(40px, 5vw, 56px)", enable3D: true, height3D: 370 });
+  ctx.onDestroy(() => qb.destroy());
   const stateCard = h("div", { class: "ls-state-visual ls-state-visual--compact" });
   const pad = makeMovePad((d) => doMove(d), () => doRewind(), "⏳ 回溯");
   const resetBtn = button("↻ 重开", () => { exp = new Explorer(space2); sfx("click"); sync(true); }, "q-btn q-btn--ghost");

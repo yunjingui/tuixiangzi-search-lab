@@ -7,6 +7,8 @@ import type { Level } from "./core/levels.ts";
 import { generateRandomLevel, type RandomBoxCount } from "./core/random-level.ts";
 import { DEFAULT_SEARCH_OPTIONS } from "./core/search.ts";
 import { BoardView } from "./board-view.ts";
+import { Board3D, getSavedViewMode, onViewModeChange, setSavedViewMode, type ViewMode } from "./board-3d.ts";
+import { dirBetween } from "./quest/core/maps.ts";
 import { showClearSummary } from "./experiment-view.ts";
 import type { ClearSummaryOptions, LevelSummaryRecord } from "./experiment-view.ts";
 import { LessonShell } from "./lesson/shell.ts";
@@ -33,6 +35,9 @@ const ui = {
   boardTitle: byId("board-title"),
   boardLabel: byId("board-label"),
   boardMode: byId("board-mode"),
+  boardShell: byId("board-shell"),
+  boardEl: byId("board"),
+  toggle3d: byId<HTMLButtonElement>("toggle-3d"),
   random: byId<HTMLButtonElement>("new-random"),
   randomBoxPicker: byId("random-box-picker"),
   levelNav: byId("level-nav"),
@@ -51,7 +56,34 @@ const ui = {
 
 const directionalButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-move]")];
 const randomBoxButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-random-boxes]")];
-const boardView = new BoardView(byId("board"), byId("board-shell"));
+const boardView = new BoardView(ui.boardEl, ui.boardShell);
+const board3d = new Board3D(ui.boardShell, {
+  onCellClick: (cell) => {
+    const dir = dirBetween(board(), frame().state.player, cell);
+    if (dir) handleMove(dir);
+  },
+});
+let use3D = board3d.available && getSavedViewMode() === "3d";
+if (!board3d.available) {
+  ui.toggle3d.hidden = true;
+}
+
+function applyViewMode(mode: ViewMode, rerender = true): void {
+  use3D = board3d.available && mode === "3d";
+  ui.boardEl.hidden = use3D;
+  board3d.el.hidden = !use3D;
+  ui.boardShell.classList.toggle("is-3d", use3D);
+  ui.toggle3d.textContent = use3D ? "🧊 3D" : "📐 2D";
+  ui.toggle3d.setAttribute("aria-pressed", String(use3D));
+  if (rerender) {
+    if (use3D) {
+      board3d.render(board(), frame().state, true);
+      board3d.syncSize();
+    } else {
+      boardView.render(board(), frame().state, null);
+    }
+  }
+}
 const moveKeys: Record<string, Direction> = {
   arrowup: "up", arrowdown: "down", arrowleft: "left", arrowright: "right",
   w: "up", s: "down", a: "left", d: "right",
@@ -274,7 +306,12 @@ function updateGame(from: State | null = null): void {
   const shown = frame().state;
   const won = isWon(activeBoard, shown);
 
-  boardView.render(activeBoard, shown, from);
+  if (use3D) {
+    board3d.render(activeBoard, shown, from === null);
+    ui.boardShell.classList.toggle("is-won", won);
+  } else {
+    boardView.render(activeBoard, shown, from);
+  }
 
   setText(ui.boardTitle, level().name);
   setText(
@@ -332,6 +369,7 @@ function handleMove(direction: Direction): void {
   const before = frame();
   const step = move(board(), before.state, direction);
   if (!step) {
+    if (use3D) board3d.bump(direction);
     say("走不通。", "warning");
     setText(ui.notice, notice.message);
     ui.notice.dataset.tone = notice.tone;
@@ -392,6 +430,7 @@ function navigate(): void {
     lastLessonHash = "";
     lessonShell.close();
   }
+  if (inGame && use3D) board3d.syncSize();
   for (const [link, current] of [[ui.navGame, inGame], [ui.navLesson, inLesson]] as const) {
     if (current) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -402,6 +441,10 @@ for (const button of directionalButtons) button.addEventListener("click", () => 
 ui.undo.addEventListener("click", undo);
 ui.restart.addEventListener("click", () => reset());
 ui.random.addEventListener("click", () => renewRandom());
+ui.toggle3d.addEventListener("click", () => {
+  setSavedViewMode(use3D ? "2d" : "3d");
+});
+onViewModeChange((mode) => applyViewMode(mode, true));
 for (const btn of randomBoxButtons) {
   btn.addEventListener("click", () => {
     const count = Number(btn.dataset.randomBoxes) as RandomBoxCount;
@@ -459,6 +502,7 @@ function maybeShowEntryPrompt(): void {
   });
 }
 
+applyViewMode(getSavedViewMode(), false);
 updateGame();
 navigate();
 maybeShowEntryPrompt();

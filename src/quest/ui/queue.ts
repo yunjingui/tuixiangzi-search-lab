@@ -35,6 +35,7 @@ export class QueueDock {
   private pad: HTMLElement | null = null;
   private dispatchBtn: HTMLButtonElement | null = null;
   private cards = new Map<string, HTMLElement>();
+  private dividers: HTMLElement[] = [];
   private order: string[] = [];
   private board: Board;
   private opts: QueueDockOptions;
@@ -147,6 +148,9 @@ export class QueueDock {
         this.cards.set(item.key, el);
       }
     }
+    for (const d of this.dividers) d.remove();
+    this.dividers = [];
+
     this.order = items.map((i) => i.key);
     this.order.forEach((k, i) => {
       const el = this.cards.get(k);
@@ -155,6 +159,31 @@ export class QueueDock {
       el.classList.toggle("is-rear", i === this.order.length - 1 && this.order.length > 1);
       el.dataset.pos = i === 0 ? "队首" : i === this.order.length - 1 ? "队尾" : `#${i + 1}`;
     });
+
+    // 在不同层数之间插入清晰分割线，直观展示「队列单调性：本层清零前绝不进入下一层」
+    if (items.length > 0) {
+      const frontDepth = items[0].depth;
+      const depthCounts = new Map<number, number>();
+      for (const it of items) depthCounts.set(it.depth, (depthCounts.get(it.depth) ?? 0) + 1);
+      let prevDepth = -1;
+      for (const it of items) {
+        if (it.depth === prevDepth) continue;
+        prevDepth = it.depth;
+        const firstCard = this.cards.get(it.key);
+        if (!firstCard) continue;
+        const cnt = depthCounts.get(it.depth) ?? 0;
+        const isCurrent = it.depth === frontDepth;
+        const div = h("li", {
+          class: `q-queue-divider${isCurrent ? " is-current" : " is-next"}`,
+          "aria-hidden": "true",
+        }, isCurrent
+          ? `🌊 第 ${it.depth} 层 · 正在清零（剩 ${cnt} 个）`
+          : `🔒 第 ${it.depth} 层 · 等第 ${frontDepth} 层清完才轮到（${cnt} 个）`);
+        firstCard.before(div);
+        this.dividers.push(div);
+      }
+    }
+
     this.countEl.textContent = `${items.length} 队`;
     if (this.dispatchBtn) this.dispatchBtn.disabled = items.length === 0;
   }
