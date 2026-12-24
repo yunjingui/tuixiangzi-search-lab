@@ -1218,7 +1218,7 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
     pad.el.hidden = phase !== "explore" || mustBack;
     pad.setRewind(stack.length > 1, mustBack);
     rewindBtn.hidden = !(phase === "explore" && mustBack && stack.length > 1);
-    autoCompleteBtn.hidden = !(phase === "explore" && (backtracks >= 1 || (!ctx.entryLevel.isFirstLevel && nodes.size >= 4)));
+    autoCompleteBtn.hidden = true;
 
     const isReviewAtGoal = inReview && reviewStep === solutionChain.length - 1;
     banner.replaceChildren(
