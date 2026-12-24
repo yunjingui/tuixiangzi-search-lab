@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#282828">
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+    <title>推箱实验室 · DFS 与 BFS</title>
+    <script type="module" crossorigin src="./assets/index-BSD5J4Uz.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BXZJttvj.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="#game">
+          <span class="brand-mark" aria-hidden="true"><i></i></span>
+          <span class="brand-copy"><strong>推箱实验室</strong></span>
+        </a>
+        <nav class="top-nav" aria-label="模式切换">
+          <a id="nav-game" href="#game" aria-current="page">探索模式</a>
+          <a id="nav-lesson" href="#lesson">边玩边学</a>
+        </nav>
+      </div>
+    </header>
+    <main class="page">
+      <section id="game-page" aria-label="探索模式">
+        <nav class="level-nav" id="level-nav" aria-label="选择关卡"></nav>
+        <div class="workspace">
+          <section class="board-panel" aria-labelledby="board-title">
+            <header class="panel-heading">
+              <div><p class="eyebrow" id="board-label">关卡 01</p><h2 id="board-title"></h2></div>
+              <div class="board-tools">
+                <div class="random-box-picker" id="random-box-picker" role="group" aria-label="随机关卡箱子数量" hidden>
+                  <span>箱数</span>
+                  <button type="button" data-random-boxes="1" aria-pressed="true">1 箱</button>
+                  <button type="button" data-random-boxes="2" aria-pressed="false">2 箱</button>
+                  <button type="button" data-random-boxes="3" aria-pressed="false">3 箱</button>
+                </div>
+                <button type="button" class="new-level-button" id="new-random" hidden>↻ 换一关</button>
+                <button type="button" class="view-toggle-btn" id="toggle-3d" aria-pressed="true" title="切换 3D 立体 / 2D 平面视角">🧊 3D</button>
+                <span class="board-mode" id="board-mode">手动</span>
+              </div>
+            </header>
+            <div class="board-shell" id="board-shell">
+              <div class="board" id="board" role="img" aria-label="推箱子棋盘"></div>
+            </div>
+            <div class="board-metrics">
+              <span>移动 <strong id="game-moves">0</strong></span>
+              <span>推箱 <strong id="game-pushes">0</strong></span>
+              <span>就位 <strong id="game-goals">0 / 1</strong></span>
+            </div>
+            <div class="controls">
+              <div class="dpad" aria-label="方向控制">
+                <button type="button" data-move="up" aria-label="向上">↑</button>
+                <button type="button" data-move="left" aria-label="向左">←</button>
+                <button type="button" data-move="down" aria-label="向下">↓</button>
+                <button type="button" data-move="right" aria-label="向右">→</button>
+              </div>
+              <div class="game-buttons">
+                <button type="button" id="undo">撤销 <kbd>Z</kbd></button>
+                <button type="button" id="restart">重开 <kbd>R</kbd></button>
+              </div>
+            </div>
+            <p class="notice" id="notice" role="status"></p>
+          </section>
+        </div>
+        <section id="clear-summary" class="clear-summary" aria-label="本关通关对比" hidden></section>
+      </section>
+      <section id="lesson-page" class="lesson-page" aria-label="边玩边学" hidden></section>
+    </main>
+    <noscript>请启用 JavaScript 以运行推箱实验室。</noscript>
+  </body>
+</html>
