@@ -596,6 +596,54 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
     if (phase === "idle") phase = "explore";
     if (phase !== "explore") return;
     infoDrop.close();
+    clearAllFlyCards();
+
+    const MAX_TREE_NODES = 600;
+    const simStack = stack.map((key) => ({ key, dirIdx: 0 }));
+
+    while (simStack.length > 0 && nodes.size < MAX_TREE_NODES) {
+      const frame = simStack[simStack.length - 1];
+      const curNode = nodes.get(frame.key)!;
+      if (curNode.deadTitle || frame.dirIdx >= ORDER.length) {
+        simStack.pop();
+        if (simStack.length > 0) backtracks++;
+        continue;
+      }
+      const dir = ORDER[frame.dirIdx++];
+      curNode.probedDirs.add(dir);
+      const m = move(board, curNode.state, dir);
+      if (!m) continue;
+      const nextKey = stateKey(m.state);
+      if (nodes.has(nextKey)) continue;
+
+      const deadInfo = explainDeadlock(board, m.state, dead);
+      const child: AlgoTreeNode = {
+        key: nextKey,
+        state: m.state,
+        depth: curNode.depth + 1,
+        parent: curNode.key,
+        dir,
+        pushed: m.pushed,
+        deadTitle: deadInfo?.title ?? null,
+        deadDetail: deadInfo?.detail ?? null,
+        probedDirs: new Set(),
+      };
+      nodes.set(nextKey, child);
+
+      if (isWon(board, m.state)) {
+        goalNode = child;
+        solutionChain = trailOf(child.key);
+        stack = solutionChain.map((n) => n.key);
+        sfx("good");
+        enterReviewSolution(0, true);
+        return;
+      }
+      if (!deadInfo) {
+        simStack.push({ key: nextKey, dirIdx: 0 });
+      }
+    }
+
+    // 超大随机关超过上限时，保留已展开的全部探索节点并补全剩余解路径
     autoCompleteToGoal();
   };
 
@@ -1939,6 +1987,50 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
     if (phase === "idle") phase = "explore";
     if (phase !== "explore") return;
     infoDrop.close();
+    clearAllFlyCards();
+
+    const MAX_TREE_NODES = 600;
+    while (queue.length > 0 && nodes.size < MAX_TREE_NODES) {
+      const frontKey = queue[0];
+      const front = nodes.get(frontKey)!;
+      if (!front.deadTitle) {
+        for (const dir of ORDER) {
+          front.probedDirs.add(dir);
+          const m = move(board, front.state, dir);
+          if (!m) continue;
+          const nextKey = stateKey(m.state);
+          if (nodes.has(nextKey)) continue;
+
+          const deadInfo = explainDeadlock(board, m.state, dead);
+          const child: BfsUserNode = {
+            key: nextKey,
+            state: m.state,
+            depth: front.depth + 1,
+            parent: front.key,
+            dir,
+            pushed: m.pushed,
+            deadTitle: deadInfo?.title ?? null,
+            deadDetail: deadInfo?.detail ?? null,
+            probedDirs: new Set(),
+          };
+          nodes.set(nextKey, child);
+          queue.push(nextKey);
+
+          if (isWon(board, m.state)) {
+            goalNode = child;
+            solutionChain = trailOf(child.key);
+            sfx("good");
+            enterReviewSolution(0, true);
+            return;
+          }
+          if (nodes.size >= MAX_TREE_NODES) break;
+        }
+      }
+      queue.shift();
+      expandedCount++;
+    }
+
+    // 超大随机关超过上限时，保留已展开的全部探索节点并补全剩余最短路
     autoCompleteToGoal();
   };
 

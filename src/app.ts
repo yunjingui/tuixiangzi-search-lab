@@ -1,7 +1,7 @@
 import "./style.css";
 import "./quest/quest.css";
 import { isWon, move } from "./core/model.ts";
-import type { Direction, ReplayFrame, State } from "./core/model.ts";
+import type { Board, Direction, ReplayFrame, State } from "./core/model.ts";
 import { LEVELS } from "./core/levels.ts";
 import type { Level } from "./core/levels.ts";
 import { generateRandomLevel, type RandomBoxCount } from "./core/random-level.ts";
@@ -97,6 +97,10 @@ let history: ReplayFrame[] = [firstFrame()];
 let randomSeq = 0;
 let manualAttempts = 0;
 const levelRecords = new Map<string, LevelSummaryRecord>();
+const optimalStepsCache = new Map<string, number | null>();
+const optimalStepsPending = new Set<string>();
+let detourPrompted = false;
+let detourToast: HTMLElement | null = null;
 let notice: Notice = { message: level().description, tone: "neutral" };
 let lessonShell: LessonShell | null = null;
 let lastLessonHash = "";
@@ -143,6 +147,86 @@ function closeClearModal(): void {
   const active = clearModal;
   clearModal = null;
   active.handle.close();
+}
+
+function closeDetourToast(): void {
+  if (!detourToast) return;
+  detourToast.remove();
+  detourToast = null;
+}
+
+function ensureOptimalSteps(key: string, targetBoard: Board): void {
+  if (optimalStepsCache.has(key) || optimalStepsPending.has(key)) return;
+  const existing = levelRecords.get(key)?.bfs?.steps;
+  if (existing !== undefined && existing !== null) {
+    optimalStepsCache.set(key, existing);
+    return;
+  }
+  optimalStepsPending.add(key);
+  let worker: Worker;
+  try {
+    worker = createSearchWorker();
+  } catch {
+    optimalStepsPending.delete(key);
+    return;
+  }
+  const finish = () => {
+    optimalStepsPending.delete(key);
+    worker.terminate();
+    if (currentLevelKey() === key) maybeShowDetourPrompt();
+  };
+  worker.onmessage = ({ data }: MessageEvent<SearchMessage>) => {
+    if (data.type === "result" && data.result.algorithm === "bfs") {
+      optimalStepsCache.set(key, data.result.status === "solved" ? data.result.path.length : null);
+    } else if (data.type === "done" || data.type === "error") {
+      finish();
+    }
+  };
+  worker.onerror = finish;
+  worker.onmessageerror = finish;
+  const req: SearchRequest = {
+    board: targetBoard,
+    start: targetBoard.initial,
+    algorithms: ["bfs"],
+    traceLimit: 0,
+    ...STANDARD,
+  };
+  worker.postMessage(req);
+}
+
+function maybeShowDetourPrompt(): void {
+  if (detourPrompted || ui.main.hidden || detourToast || clearModal) return;
+  if (isWon(board(), frame().state)) return;
+  const key = currentLevelKey();
+  if (!optimalStepsCache.has(key)) {
+    ensureOptimalSteps(key, board());
+    return;
+  }
+  const opt = optimalStepsCache.get(key);
+  if (!opt || opt <= 0) return;
+  if (frame().moves <= opt * 2) return;
+
+  detourPrompted = true;
+  const goBtn = qButton(
+    [
+      qh("span", { class: "detour-toast-dot", "aria-hidden": "true" }),
+      qh("span", { class: "detour-toast-muted" }, "没思路？"),
+      qh("strong", { class: "detour-toast-cta" }, "进入边玩边学 →"),
+    ],
+    () => {
+      closeDetourToast();
+      location.hash = "lesson";
+    },
+    "detour-toast-action",
+  );
+  const dismissBtn = qButton("×", () => closeDetourToast(), "detour-toast-close", {
+    "aria-label": "关闭提示",
+    title: "关闭",
+  });
+  const toast = qh("div", { class: "detour-toast", role: "status" }, goBtn, dismissBtn);
+  toast.addEventListener("pointerdown", (e) => e.stopPropagation());
+  ui.boardShell.append(toast);
+  detourToast = toast;
 }
 
 function clearSummaryOptions(inModal: boolean): ClearSummaryOptions {
@@ -344,11 +428,14 @@ function updateGame(from: State | null = null): void {
 
 function reset(index = levelIndex): void {
   closeClearModal();
+  closeDetourToast();
   levelIndex = index;
   history = [firstFrame()];
   manualAttempts = 0;
+  detourPrompted = false;
   say(level().description);
   updateGame();
+  ensureOptimalSteps(currentLevelKey(), board());
 }
 
 function renewRandom(nextBoxes: RandomBoxCount = randomBoxCount): void {
@@ -378,6 +465,7 @@ function handleMove(direction: Direction): void {
   manualAttempts += 1;
   history.push({ state: step.state, moves: before.moves + 1, pushes: before.pushes + Number(step.pushed), direction });
   if (isWon(board(), step.state)) {
+    closeDetourToast();
     say(`通关 · ${frame().moves} 步（推箱 ${frame().pushes} 次）`, "success");
     recordLevelClear();
     updateGame(before.state);
@@ -385,6 +473,7 @@ function handleMove(direction: Direction): void {
   }
   say(level().description);
   updateGame(before.state);
+  maybeShowDetourPrompt();
 }
 
 function undo(): void {
@@ -417,7 +506,10 @@ function navigate(): void {
   const hash = location.hash;
   const inLesson = hash === "#lesson" || hash.startsWith("#lesson/");
   const inGame = !inLesson;
-  if (!inGame) closeClearModal();
+  if (!inGame) {
+    closeClearModal();
+    closeDetourToast();
+  }
   ui.main.hidden = !inGame;
   ui.lessonPage.hidden = !inLesson;
   if (inLesson) {
@@ -504,5 +596,6 @@ function maybeShowEntryPrompt(): void {
 
 applyViewMode(getSavedViewMode(), false);
 updateGame();
+ensureOptimalSteps(currentLevelKey(), board());
 navigate();
 maybeShowEntryPrompt();

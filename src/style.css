@@ -3879,3 +3879,87 @@ button.teach-node--front-target .teach-node-badge {
   .b3d-hud-tip { display: none; }
   .b3d-viewport { height: 320px !important; }
 }
+
+.detour-toast {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 99px;
+  background: rgba(29, 32, 33, 0.9);
+  border: 1px solid rgba(250, 189, 47, 0.55);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(250, 189, 47, 0.14);
+  backdrop-filter: blur(8px);
+  animation: detourToastIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.board-shell.is-3d .detour-toast {
+  top: 44px;
+  right: 10px;
+}
+
+.detour-toast-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.detour-toast-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--yellow);
+  box-shadow: 0 0 8px rgba(250, 189, 47, 0.85);
+  flex: none;
+}
+
+.detour-toast-muted {
+  color: var(--fg3);
+  font-weight: 500;
+}
+
+.detour-toast-cta {
+  color: var(--yellow);
+  font-weight: 700;
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.detour-toast-action:hover .detour-toast-cta {
+  color: var(--fg0);
+}
+
+.detour-toast-close {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--gray);
+  font-size: 0.88rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.detour-toast-close:hover {
+  background: rgba(146, 131, 116, 0.22);
+  color: var(--fg0);
+}
+
+@keyframes detourToastIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
