@@ -1,0 +1,7 @@
+﻿levelId,levelName,algorithm,runs,solved,unsolvable,limited,shortestGuaranteed,pathLength,pathLengthMin,pathLengthMax,optimalRuns,elapsedMsMedian,elapsedMsMin,elapsedMsMax,expandedMedian,generatedMedian,frontierPeakMedian,retainedPeakMedian,depthMedian,expansion-limit,timeout,cancelled
+first-delivery,初入仓库,bfs,7,7,0,0,true,4,4,4,7,0.06649999999999778,0.05359999999999587,0.1156999999999968,38,116,20,58,4,0,0,0
+first-delivery,初入仓库,dfs,7,7,0,0,false,34,34,34,0,0.44010000000000105,0.27779999999999916,0.731899999999996,171,456,50,172,49,0,0,0
+crossing-aisles,交叉通道,bfs,7,7,0,0,true,12,12,12,7,1.1624000000000194,0.7964999999999947,1.3340000000000032,1771,5588,711,2481,12,0,0,0
+crossing-aisles,交叉通道,dfs,7,7,0,0,false,258,258,258,0,6.046700000000001,5.411299999999997,7.551099999999991,9892,29704,642,9893,641,0,0,0
+storage-labyrinth,回廊仓区,bfs,7,7,0,0,true,26,26,26,7,38.5429,36.87170000000003,45.08960000000002,51143,151998,11253,62396,26,0,0,0
+storage-labyrinth,回廊仓区,dfs,7,7,0,0,false,1727,1727,1727,0,34.13510000000002,31.916600000000017,36.82919999999996,51588,148565,2069,51589,2068,0,0,0
