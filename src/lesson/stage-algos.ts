@@ -14,11 +14,11 @@ import { clearAllFlyCards, flyStateCard } from "./fly-anim.ts";
 import type { LessonCtx, LessonInstance } from "./stage-model.ts";
 import { codePeekBtn, quizBox } from "./widgets.ts";
 
-const DFS_CODE = `function dfs(board, start) {
+const DFS_CODE = `function backtrack(board, start) {
   const stack = [start];          // 探索背包（栈：后进先出）
   const visited = new Set([key(start)]);
   while (stack.length > 0) {
-    const cur = stack.pop();      // 取出栈顶卡片
+    const cur = stack.pop();      // 取出栈顶卡片，遇死角自动回溯
     if (isWon(board, cur)) return cur;
     for (const next of neighbors(board, cur)) {
       if (!visited.has(key(next))) {
@@ -29,16 +29,16 @@ const DFS_CODE = `function dfs(board, start) {
   }
 }`;
 
-const BFS_CODE = `function bfs(board, start) {
-  const queue = [start];          // 候车区（队列：先进先出）
+const BFS_CODE = `function branchAndBound(board, start) {
+  const queue = [start];          // 活结点队列（候车区：先进先出）
   const dist = new Map([[key(start), 0]]);
   while (queue.length > 0) {
-    const cur = queue.shift();    // 队首最先出发
+    const cur = queue.shift();    // 队首最先分支扩展
     if (isWon(board, cur)) return cur; // 首次命中必是最短步数
     for (const next of neighbors(board, cur)) {
       if (!dist.has(key(next))) {
         dist.set(key(next), dist.get(key(cur)) + 1);
-        queue.push(next);         // 新局面排到队尾
+        queue.push(next);         // 新分支排到队尾等待扩展
       }
     }
   }
@@ -283,7 +283,7 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
       toBoardBtn),
     stackRevNote);
   const stackCell = Math.max(5, Math.min(8, Math.floor(48 / Math.max(board.width, board.height))));
-  const pack = new Backpack(stackWrap, board, { cell: stackCell, title: "DFS 探索背包" });
+  const pack = new Backpack(stackWrap, board, { cell: stackCell, title: "回溯法探索背包" });
   pack.setPredict((idx) => {
     if (phase === "review-solution" && idx >= 0 && idx < solutionChain.length) {
       stopReviewAuto();
@@ -295,7 +295,7 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
   const reviewLiveCard = h("div", { class: "ls-review-live", hidden: true });
   const toStackBtn = button("🎒 切换看栈", () => { reviewSideTab = "stack"; sfx("click"); sync(); }, "ls-side-switch-btn");
   const reviewLiveHead = h("div", { class: "ls-review-head-row" },
-    h("h4", { class: "ls-panel-title" }, "🌟 DFS 路线实时对应图"),
+    h("h4", { class: "ls-panel-title" }, "🌟 回溯法路线实时对应图"),
     toStackBtn);
   const reviewLiveStepDesc = h("p", { class: "ls-review-desc" });
   const reviewBoardHost = h("div", { class: "ls-review-board-wrap" });
@@ -347,7 +347,7 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
     if (nodeKey !== topKey) {
       inspectKey = nodeKey;
       sfx("click");
-      softMessage = "👀 正在查看历史棋盘！要继续沿 DFS 深入或弹栈回溯，请先回到亮金框的「当前栈顶棋盘」。";
+      softMessage = "👀 正在查看历史棋盘！要继续沿回溯法深入或弹栈回溯，请先回到亮金框的「当前栈顶棋盘」。";
       sync();
       return;
     }
@@ -388,8 +388,8 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
 
   const foot = h("div", { class: "ls-foot" },
     h("div", { class: "ls-inline-actions" },
-      codePeekBtn("查看 DFS 代码", "深度优先搜索（DFS）核心逻辑", DFS_CODE, "只有你想看的时候才展开：每一行正好对应你刚才按规矩压栈、判重、弹栈的操作。")),
-    button(`第 03 课：在同一关（${levelLabel}）边玩边学 BFS →`, () => { ctx.onComplete(); ctx.goNext(); }, "q-btn q-btn--primary"));
+      codePeekBtn("查看回溯法代码", "回溯法（栈式深度搜索）核心逻辑", DFS_CODE, "只有你想看的时候才展开：每一行正好对应你刚才按规矩压栈、判重、弹栈的操作。")),
+    button(`第 03 课：在同一关（${levelLabel}）边玩边学分支定界法 →`, () => { ctx.onComplete(); ctx.goNext(); }, "q-btn q-btn--primary"));
 
   ctx.stage.append(banner, quizHost, mergedGrid, optimalStage, foot);
 
@@ -401,12 +401,12 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
       question: "刚才箱子卡死、你按下 ⏳ 弹栈回溯时，最先从右侧探索背包里飞出去的是哪一张卡片？",
       choices: [
         { id: "bottom", label: "最先放进去、压在最底下的「起点」卡", reply: "起点卡还稳稳压在背包最下面呢！注意刚才飞出去的是哪一张？" },
-        { id: "top", label: "最后放进去、叠在最上面的栈顶卡片（后进先出）", correct: true, reply: "完全正确！这种「后进先出」的容器就叫【栈（Stack）】，它帮 DFS 一步步退回最近的岔路口！" },
+        { id: "top", label: "最后放进去、叠在最上面的栈顶卡片（后进先出）", correct: true, reply: "完全正确！这种「后进先出」的容器就叫【栈（Stack）】，它帮回溯法一步步退回最近的岔路口！" },
         { id: "random", label: "随机抽出一张", reply: "回溯必须精准退回上一步才不会乱套哦，看看背包最上方那张是不是最后放进去的？" },
       ],
       onCorrect: () => {
         stackQuizSolved = true;
-        pack.setTitle("DFS 栈 · 后进先出 ✓");
+        pack.setTitle("回溯法栈 · 后进先出 ✓");
         sync();
       },
     }));
@@ -438,7 +438,7 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
           h("p", null, `你刚刚尝试向「${ARROW[dir]} ${DIR_NAME[dir]}」移动，到达【人物 ${existing.state.player} 号格 · 箱子 ${existing.state.boxes.join(",")} 号格】。`),
           h("p", { class: "ls-visited-hl" }, `这个局面早在树上的「第 ${existing.depth} 层」就已经探索过了！`),
           h("p", { class: "ls-visited-trail" }, `已有到达路线：${formatTrail(existing.key)}`),
-          h("p", { class: "q-side-note" }, "如果不记录已经来过的局面，DFS 就会在原地兜圈子死循环——因此必须直接阻止并跳过！"))),
+          h("p", { class: "q-side-note" }, "如果不记录已经来过的局面，回溯法就会在原地兜圈子死循环——因此必须直接阻止并跳过！"))),
     ], { title: "↺ 这个局面已经走过了 · 已阻止重复进入", className: "q-modal--visited" });
     m.foot.append(button("明白了，试探其他方向", () => m.close(), "q-btn q-btn--primary"));
   };
@@ -486,9 +486,9 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
       {
         tone: "gold",
         text: shouldAuto
-          ? `🌟 找到 DFS 通关路线（共 ${solutionChain.length - 1} 步）！正在慢速演示从根节点到终点的金色路径（随时可点上一步/下一步接管）…`
+          ? `🌟 找到回溯法通关路线（共 ${solutionChain.length - 1} 步）！正在慢速演示从根节点到终点的金色路径（随时可点上一步/下一步接管）…`
           : reviewStep === 0
-            ? `🌟 DFS 通关路线（共 ${solutionChain.length - 1} 步）：请点「下一步 ➡」从根节点一步步查看到终点`
+            ? `🌟 回溯法通关路线（共 ${solutionChain.length - 1} 步）：请点「下一步 ➡」从根节点一步步查看到终点`
             : `🌟 第 ${reviewStep} / ${solutionChain.length - 1} 步：${ARROW[cur.dir!]} 向${DIR_NAME[cur.dir!]}${cur.pushed ? "推箱" : ""} → 人${cur.state.player}·箱${cur.state.boxes.join(",")}`,
       },
     ];
@@ -661,7 +661,7 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
     const mustBack = Boolean(top.deadTitle) || open.length === 0;
     if (!strictDone && !mustBack) {
       sfx("soft");
-      softMessage = "🛑 软强制提示：这条路前面还能继续深入呢！DFS 只有在遇死角或四周无新路时才会弹栈回溯哦。";
+      softMessage = "🛑 软强制提示：这条路前面还能继续深入呢！回溯法只有在遇死角或四周无新路时才会弹栈回溯哦。";
       sync();
       return;
     }
@@ -719,7 +719,7 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
     if (inspectKey && inspectKey !== stack[stack.length - 1]) {
       inspectKey = null;
       sfx("click");
-      softMessage = "🎯 已为你定位回「当前栈顶棋盘」，再按一次方向键即可沿 DFS 深入！";
+      softMessage = "🎯 已为你定位回「当前栈顶棋盘」，再按一次方向键即可沿回溯法深入！";
       sync();
       return;
     }
@@ -730,8 +730,8 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
     if (mustBack) {
       sfx("soft");
       softMessage = top.deadTitle
-        ? `🛑 当前栈顶已卡死（${top.deadTitle}）！按 DFS 规则必须先点「⏳ 弹栈回溯（Z）」退回上一个岔路口。`
-        : "🛑 四周已没有未探索的新局面了！按 DFS 规则必须点「⏳ 弹栈回溯（Z）」退回上一个岔路口。";
+        ? `🛑 当前栈顶已卡死（${top.deadTitle}）！按回溯法规则必须先点「⏳ 弹栈回溯（Z）」退回上一个岔路口。`
+        : "🛑 四周已没有未探索的新局面了！按回溯法规则必须点「⏳ 弹栈回溯（Z）」退回上一个岔路口。";
       sync();
       return;
     }
@@ -752,8 +752,8 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
     const parentKey = stack.length >= 2 ? stack[stack.length - 2] : null;
     if (parentKey && nextKey === parentKey) {
       sfx("soft");
-      lastEffects = [{ tone: "gold", text: "🛑 当前还有未探索的新方向，DFS 讲究「一条路走到底」，走不通再弹栈回溯！" }];
-      softMessage = "🛑 软强制提示：当前还有未探索的新方向呢！DFS 讲究「一条路走到底」，走不通才弹栈回溯哦。";
+      lastEffects = [{ tone: "gold", text: "🛑 当前还有未探索的新方向，回溯法讲究「一条路走到底」，走不通再弹栈回溯！" }];
+      softMessage = "🛑 软强制提示：当前还有未探索的新方向呢！回溯法讲究「一条路走到底」，走不通才弹栈回溯哦。";
       sync();
       return;
     }
@@ -770,7 +770,7 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
     const expected = open[0];
     if (!strictDone && expected && dir !== expected.dir) {
       sfx("soft");
-      softMessage = `🛑 软强制提示：DFS 按固定顺序（上 → 下 → 左 → 右）挑第一个未探索方向——请先走标星的「${ARROW[expected.dir]} ${DIR_NAME[expected.dir]}」！`;
+      softMessage = `🛑 软强制提示：回溯法按固定顺序（上 → 下 → 左 → 右）挑第一个未探索方向——请先走标星的「${ARROW[expected.dir]} ${DIR_NAME[expected.dir]}」！`;
       sync();
       return;
     }
@@ -907,7 +907,7 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
         }
         const isFirst = strictFirst === dir;
         return button(
-          `${isFirst ? "★ " : ""}${ARROW[dir]} ${DIR_NAME[dir]} · ${m.pushed ? "可推箱" : "可深入"}${isFirst ? "(DFS优先)" : ""}`,
+          `${isFirst ? "★ " : ""}${ARROW[dir]} ${DIR_NAME[dir]} · ${m.pushed ? "可推箱" : "可深入"}${isFirst ? "(回溯优先)" : ""}`,
           () => handleUserProbe(dir),
           `ls-dir-chip ${m.pushed ? "is-push" : "is-open"}${isFirst ? " is-dfs-next" : ""}`,
         );
@@ -1023,7 +1023,7 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
     optBoard.decorate(deco);
 
     optRibbon.replaceChildren(
-      h("span", { class: "ls-opt-ribbon-title" }, `🗺️ 「${levelLabel}」DFS 路线全图（共 ${solutionChain.length - 1} 步）：`),
+      h("span", { class: "ls-opt-ribbon-title" }, `🗺️ 「${levelLabel}」回溯法路线全图（共 ${solutionChain.length - 1} 步）：`),
       ...solutionChain.map((n, i) => {
         const isDone = i < walkIdx || phase === "won";
         const isCur = i === walkIdx && phase !== "won";
@@ -1051,9 +1051,9 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
         h("div", { class: "ls-card ls-card--highlight" },
           h("h4", null, `🏆 恭喜通关！「${levelLabel}」DFS 探索总结`),
           h("div", { class: "ls-trio-metrics" },
-            h("div", { class: "ls-metric-box ls-metric--dfs" }, h("small", null, "🔦 你刚走出的 DFS 路线"), h("strong", null, `${solutionChain.length - 1} 步`), h("span", null, `栈（后进先出）· 回溯 ${backtracks} 次`)),
-            h("div", { class: "ls-metric-box" }, h("small", null, "🤖 严格电脑 DFS 首解"), h("strong", null, cachedStrictDfsSteps > 0 ? `${cachedStrictDfsSteps} 步` : "绕行极深"), h("span", null, "只找第一条可行解，不保证最短")),
-            h("div", { class: "ls-metric-box ls-metric--bfs" }, h("small", null, "🌊 下一课 BFS 理论最短"), h("strong", null, cachedBfsSteps > 0 ? `${cachedBfsSteps} 步（最短）` : "—"), h("span", null, "去第 03 课看看队列如何稳锁最短路！")))));
+            h("div", { class: "ls-metric-box ls-metric--dfs" }, h("small", null, "🔦 你刚走出的回溯法路线"), h("strong", null, `${solutionChain.length - 1} 步`), h("span", null, `栈（后进先出）· 回溯 ${backtracks} 次`)),
+            h("div", { class: "ls-metric-box" }, h("small", null, "🤖 严格电脑回溯法首解"), h("strong", null, cachedStrictDfsSteps > 0 ? `${cachedStrictDfsSteps} 步` : "绕行极深"), h("span", null, "只找第一条可行解，不保证最短")),
+            h("div", { class: "ls-metric-box ls-metric--bfs" }, h("small", null, "🌊 下一课分支定界法最短"), h("strong", null, cachedBfsSteps > 0 ? `${cachedBfsSteps} 步（最短）` : "—"), h("span", null, "去第 03 课看看队列如何稳锁最短路！")))));
     } else {
       optSummaryBox.hidden = true;
     }
@@ -1069,12 +1069,12 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
       renderOptimalBoardView();
       const nextStep = walkIdx + 1 < solutionChain.length ? solutionChain[walkIdx + 1] : null;
       banner.replaceChildren(
-        h("span", { class: "ls-badge ls-badge--dfs" }, phase === "won" ? `🎉 ${levelLabel} DFS 通关成功！` : "🌟 DFS 全路径大棋盘 · 请亲手走完"),
+        h("span", { class: "ls-badge ls-badge--dfs" }, phase === "won" ? `🎉 ${levelLabel} 回溯法通关成功！` : "🌟 回溯法全路径大棋盘 · 请亲手走完"),
         h("strong", null, phase === "won"
-          ? `🏆 太棒了！你亲手走完了「${levelLabel}」的 ${solutionChain.length - 1} 步 DFS 通关路线！`
+          ? `🏆 太棒了！你亲手走完了「${levelLabel}」的 ${solutionChain.length - 1} 步回溯法通关路线！`
           : `棋盘已从起点到终点标出整条路线方向！请亲手走完这 ${solutionChain.length - 1} 步（第 ${walkIdx} / ${solutionChain.length - 1} 步）`),
         h("p", null, softMessage ?? (phase === "won"
-          ? "你已经亲手体验了「压栈深入 → 遇死角弹栈回溯 → 去重避环」的完整 DFS 思维！去第 03 课换 BFS 试试如何保证最短步数吧。"
+          ? "你已经亲手体验了「压栈深入 → 遇死角弹栈回溯 → 去重避环」的完整回溯法思维！去第 03 课换分支定界法试试如何保证最短步数吧。"
           : `下一步请按「${ARROW[nextStep!.dir!]} ${DIR_NAME[nextStep!.dir!]}${nextStep!.pushed ? "（推箱）" : ""}」（方向键 / 点击高亮格 / 点下方按钮均可）！`)),
       );
       return;
@@ -1191,7 +1191,7 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
       reviewPauseBtn.hidden = !reviewAutoPlaying;
       reviewStepBadge.textContent = reviewAutoPlaying
         ? `⏳ 慢速播放中：第 ${reviewStep} / ${solutionChain.length - 1} 步`
-        : `DFS 路径回放：第 ${reviewStep} / ${solutionChain.length - 1} 步${isAtGoal ? "（已达终点 ★）" : ""}`;
+        : `回溯法路径回放：第 ${reviewStep} / ${solutionChain.length - 1} 步${isAtGoal ? "（已达终点 ★）" : ""}`;
       enterOptimalBtn.hidden = !isAtGoal;
       renderReviewLiveBoard();
     } else {
@@ -1209,12 +1209,12 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
         deadReasonBox.hidden = true;
       }
       trailBox.replaceChildren(
-        h("small", null, `🧭 ${inReview ? "正在手动追溯 DFS 路线" : inspected ? "正在查看" : "当前栈顶"}（第 ${focusNode.depth} 层）操作路线：`),
+        h("small", null, `🧭 ${inReview ? "正在手动追溯回溯法路线" : inspected ? "正在查看" : "当前栈顶"}（第 ${focusNode.depth} 层）操作路线：`),
         h("strong", null, formatTrail(focusNode.key)),
       );
       stateTag.replaceChildren(
         h("small", null, phase === "idle"
-          ? `点击下方「▶ 开始」，亲自用 DFS 探索「${levelLabel}」！`
+          ? `点击下方「▶ 开始」，亲自用回溯法探索「${levelLabel}」！`
           : inReview
             ? `🌟 根节点 → 终点手动展示：第 ${reviewStep} / ${solutionChain.length - 1} 步`
             : `栈深 ${stack.length} · 回溯 ${backtracks} 次 · 树上已展开 ${nodes.size} 个棋盘`),
@@ -1271,13 +1271,13 @@ export function mountDfsLesson(ctx: LessonCtx): LessonInstance {
     const isReviewAtGoal = inReview && reviewStep === solutionChain.length - 1;
     banner.replaceChildren(
       h("strong", null, phase === "idle"
-        ? `点击「▶ 开始」，用 DFS 探索「${levelLabel}」`
+        ? `点击「▶ 开始」，用回溯法探索「${levelLabel}」`
         : inReview
           ? isReviewAtGoal
             ? `★ 已达终点（共 ${solutionChain.length - 1} 步），点击按钮进入大棋盘通关`
             : reviewAutoPlaying
               ? `⏳ 慢速演示金色路径（${reviewStep} / ${solutionChain.length - 1}）…`
-              : `DFS 路线回放（${reviewStep} / ${solutionChain.length - 1}）`
+              : `回溯法路线回放（${reviewStep} / ${solutionChain.length - 1}）`
           : mustBack
             ? (top!.deadTitle
               ? `⚠️ ${top!.deadTitle}，请点击「⏳ 弹栈回溯 (Z)」`
@@ -1612,7 +1612,7 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
   const queueCell = Math.max(5, Math.min(8, Math.floor(48 / Math.max(board.width, board.height))));
   const dock = new QueueDock(queueWrap, board, {
     cell: queueCell,
-    title: "BFS 候车区",
+    title: "分支定界法候车区",
     draggable: false,
     showDispatchBtn: false,
     onDispatch: checkNonFrontClick,
@@ -1666,7 +1666,7 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
 
   const foot = h("div", { class: "ls-foot" },
     h("div", { class: "ls-inline-actions" },
-      codePeekBtn("查看 BFS 代码", "广度优先搜索（BFS）核心逻辑", BFS_CODE, "和 DFS 几乎只有一行差别：把「栈.pop()」换成「队列.shift()」！")),
+      codePeekBtn("查看分支定界法代码", "分支定界法（队列式分层搜索）核心逻辑", BFS_CODE, "和回溯法几乎只有一行差别：把「栈.pop()」换成「队列.shift()」！")),
     ctx.hasNext
       ? button("第 04 课：一关→二关（单箱拓展到双箱） →", () => { ctx.onComplete(); ctx.goNext(); }, "q-btn q-btn--primary")
       : button("🧭 完成本关学习，返回探索模式", () => { ctx.onComplete(); ctx.onBackToGame(); }, "q-btn q-btn--primary"));
@@ -1680,12 +1680,12 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
       eyebrow: "边玩边思考 · 发现队列与最短路的秘密",
       question: "每长出的新棋盘节点都排到候车区队尾；为了让「近的一层全探完再进远一层」，每次必须先展开队列里的哪一个？",
       choices: [
-        { id: "rear", label: "刚刚排进队尾的那一张", reply: "先探最后进来的，就会一路扎向深处变成 DFS 啦！想想食堂排队谁先打饭？" },
+        { id: "rear", label: "刚刚排进队尾的那一张", reply: "先探最后进来的，就会一路扎向深处变成回溯法啦！想想食堂排队谁先打饭？" },
         { id: "front", label: "排在最前面、最早进队的队首（先进先出）", correct: true, reply: "完全正确！这种「先进先出」的队伍叫【队列（Queue）】——它保证第 k 层全探完才进第 k+1 层，所以首次命中必是最短步数！" },
       ],
       onCorrect: () => {
         queueQuizSolved = true;
-        dock.setTitle("BFS 队列 · 先进先出 ✓");
+        dock.setTitle("分支定界法队列 · 先进先出 ✓");
         sync();
       },
     }));
@@ -1719,7 +1719,7 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
           h("p", { class: "ls-visited-trail" }, `已有最短到达路线（${existing.depth} 步）：${formatTrail(existing.key)}`),
           h("p", { class: "q-side-note" }, noMoreNew
             ? "当前局面四周能走出的情况都已探索过，点击确认即可出队进入队列里的下一种情况！"
-            : "重复走回已经探索过的局面不仅浪费步数，还可能覆盖更短的步数记录——因此 BFS 直接阻止并去重跳过！"))),
+            : "重复走回已经探索过的局面不仅浪费步数，还可能覆盖更短的步数记录——因此分支定界法直接阻止并去重跳过！"))),
     ], { title: "↺ 这个局面已经走过了 · 已阻止重复进入", className: "q-modal--visited" });
     if (noMoreNew) {
       m.foot.append(button("确认，进入下一种情况 →", () => {
@@ -2390,10 +2390,10 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
       optSummaryBox.hidden = false;
       optSummaryBox.replaceChildren(
         h("div", { class: "ls-card ls-card--highlight" },
-          h("h4", null, `🏆 恭喜通关！同一张「${levelLabel}」：DFS vs BFS 终极对照`),
+          h("h4", null, `🏆 恭喜通关！同一张「${levelLabel}」：回溯法 vs 分支定界法 终极对照`),
           h("div", { class: "ls-trio-metrics" },
-            h("div", { class: "ls-metric-box ls-metric--bfs" }, h("small", null, "🌊 你刚走出的 BFS 最优解"), h("strong", null, `${solutionChain.length - 1} 步（最短）`), h("span", null, "队列（先进先出）· 0 次回溯")),
-            h("div", { class: "ls-metric-box ls-metric--dfs" }, h("small", null, `🔦 本关电脑 DFS 首解`), h("strong", null, cachedDfsSteps > 0 ? `${cachedDfsSteps} 步（绕远）` : "绕行极深"), h("span", null, "栈（后进先出）· 不断深入回溯")),
+            h("div", { class: "ls-metric-box ls-metric--bfs" }, h("small", null, "🌊 你刚走出的分支定界法最优解"), h("strong", null, `${solutionChain.length - 1} 步（最短）`), h("span", null, "队列（先进先出）· 0 次回溯")),
+            h("div", { class: "ls-metric-box ls-metric--dfs" }, h("small", null, `🔦 本关电脑回溯法首解`), h("strong", null, cachedDfsSteps > 0 ? `${cachedDfsSteps} 步（绕远）` : "绕行极深"), h("span", null, "栈（后进先出）· 不断深入回溯")),
             h("div", { class: "ls-metric-box" }, h("small", null, "💡 核心顿悟"), h("strong", null, "只换容器"), h("span", null, "把栈换成队列，树形与结果天差地别！")))));
     } else {
       optSummaryBox.hidden = true;
@@ -2411,12 +2411,12 @@ export function mountBfsLesson(ctx: LessonCtx): LessonInstance {
       renderOptimalBoardView();
       const nextStep = walkIdx + 1 < solutionChain.length ? solutionChain[walkIdx + 1] : null;
       banner.replaceChildren(
-        h("span", { class: "ls-badge ls-badge--bfs" }, phase === "won" ? `🎉 ${levelLabel} BFS 通关成功！` : "🌟 最优解全景棋盘 · 请亲手走完"),
+        h("span", { class: "ls-badge ls-badge--bfs" }, phase === "won" ? `🎉 ${levelLabel} 分支定界法通关成功！` : "🌟 最优解全景棋盘 · 请亲手走完"),
         h("strong", null, phase === "won"
           ? `🏆 太棒了！你亲手走完了「${levelLabel}」的 ${solutionChain.length - 1} 步最优解，成功通关！`
           : `棋盘已从起点到终点标出全部最优路径方向！请亲手走完这 ${solutionChain.length - 1} 步（第 ${walkIdx} / ${solutionChain.length - 1} 步）`),
         h("p", null, softMessage ?? (phase === "won"
-          ? `从「逐方向建树入队」到「手动根→终点逐步追溯」再到「亲手走完 ${solutionChain.length - 1} 步最优解」，你已经彻底吃透 BFS 啦！`
+          ? `从「逐方向建树入队」到「手动根→终点逐步追溯」再到「亲手走完 ${solutionChain.length - 1} 步最优解」，你已经彻底吃透分支定界法啦！`
           : `下一步请按「${ARROW[nextStep!.dir!]} ${DIR_NAME[nextStep!.dir!]}${nextStep!.pushed ? "（推箱）" : ""}」（方向键 / 点击高亮格 / 点下方按钮均可）！`)),
       );
       return;

@@ -28,22 +28,22 @@ const LESSONS: LessonDef[] = [
   {
     id: "model",
     num: "01",
-    title: () => "认识「局面」",
-    tag: "动静划分 · 建图",
+    title: () => "问题建模",
+    tag: "为何建图 · 动静 · 局面",
     mount: mountModelLesson,
   },
   {
     id: "dfs",
     num: "02",
-    title: (e) => `${e.shortName}学 DFS`,
-    tag: "栈 · 深度优先",
+    title: (e) => `${e.shortName}学回溯法`,
+    tag: "栈 · 深入与回溯",
     mount: mountDfsLesson,
   },
   {
     id: "bfs",
     num: "03",
-    title: (e) => `${e.shortName}学 BFS`,
-    tag: "队列 · 广度优先",
+    title: (e) => `${e.shortName}学分支定界法`,
+    tag: "队列 · 分层扩展",
     mount: mountBfsLesson,
   },
   {

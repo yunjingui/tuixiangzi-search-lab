@@ -61,7 +61,7 @@ export function mountLevel2Lesson(ctx: LessonCtx): LessonInstance {
 
   const foot = h("div", { class: "ls-foot" },
     h("div", { class: "ls-inline-actions" },
-      codePeekBtn("查看代码", "多箱排序代码", MULTI_CODE, "把单箱字段换成有序数组 boxes[]，DFS/BFS 引擎几乎不用改。")),
+      codePeekBtn("查看代码", "多箱排序代码", MULTI_CODE, "把单箱字段换成有序数组 boxes[]，回溯法与分支定界法引擎几乎不用改。")),
     button("🧭 完成学习，返回探索模式", () => { ctx.onComplete(); ctx.onBackToGame(); }, "q-btn q-btn--primary"));
 
   ctx.stage.append(banner, split, foot);
@@ -116,7 +116,7 @@ export function mountLevel2Lesson(ctx: LessonCtx): LessonInstance {
     } else {
       sortCard.append(
         h("table", { class: "q-metric-table" },
-          h("thead", null, h("tr", null, h("th", null, "关卡"), h("th", null, "BFS 扩展"), h("th", null, "最短步"), h("th", null, "DFS 扩展"))),
+          h("thead", null, h("tr", null, h("th", null, "关卡"), h("th", null, "分支定界法扩展"), h("th", null, "最短步"), h("th", null, "回溯法扩展"))),
           h("tbody", null,
             h("tr", null, h("td", null, "第一关（1箱）"), h("td", null, "38"), h("td", null, "4 步"), h("td", null, "171")),
             h("tr", null, h("td", null, "第二关（2箱）"), h("td", { class: "is-warn-num" }, "1,771 (×47)"), h("td", null, "12 步"), h("td", { class: "is-warn-num" }, "9,892 (×58)")))));

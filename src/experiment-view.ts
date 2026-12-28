@@ -1,8 +1,8 @@
 import type { Algorithm, SearchResult } from "./core/search.ts";
 
 export const algorithmName: Record<Algorithm, string> = {
-  bfs: "BFS",
-  dfs: "DFS",
+  bfs: "分支定界法",
+  dfs: "回溯法",
 };
 
 const statusLabels: Record<Exclude<SearchResult["status"], "solved">, string> = {
@@ -65,8 +65,8 @@ type ScaleMode = "log" | "linear";
 
 /* Official morhetz/gruvbox Dark pigment tokens */
 const SERIES_META: Record<SeriesKey, { label: string; short: string; color: string; border: string }> = {
-  bfs: { label: "BFS（广度优先）", short: "BFS", color: "#8ec07c", border: "#689d6a" },
-  dfs: { label: "DFS（深度优先）", short: "DFS", color: "#83a598", border: "#458588" },
+  bfs: { label: "分支定界法（队列分层）", short: "分支定界法", color: "#8ec07c", border: "#689d6a" },
+  dfs: { label: "回溯法（深度回溯）", short: "回溯法", color: "#83a598", border: "#458588" },
   user: { label: "用户自己", short: "用户自己", color: "#fe8019", border: "#d65d0e" },
 };
 
@@ -298,7 +298,7 @@ export function showClearSummary(
       "总移动步数",
       [
         {
-          label: "BFS",
+          label: "分支定界法",
           color: SERIES_META.bfs.color,
           value: bfsSteps,
           valueText: bfsSteps !== null ? `${number(bfsSteps)} 步` : "—",
@@ -306,7 +306,7 @@ export function showClearSummary(
           emptyText: record.computing ? "计算中…" : "未完成",
         },
         {
-          label: "DFS",
+          label: "回溯法",
           color: SERIES_META.dfs.color,
           value: dfsSteps,
           valueText: dfsSteps !== null ? `${number(dfsSteps)} 步` : "—",
@@ -327,7 +327,7 @@ export function showClearSummary(
     ));
 
     let guideTag = "算法揭秘";
-    let guideTitle = "想看看 DFS 和 BFS 怎么解这一关吗？";
+    let guideTitle = "想看看回溯法和分支定界法怎么解这一关吗？";
     let guideBody = "进入「边玩边学」，亲手操作队列与栈。";
 
     if (userSteps !== null && bfsSteps !== null) {
@@ -335,20 +335,20 @@ export function showClearSummary(
       if (diff <= 0) {
         guideTag = "🎯 达成最短解";
         guideTitle = `正好 ${number(bfsSteps)} 步，一步不差！`;
-        guideBody = "去「边玩边学」看看 BFS 如何保证每次都找到最短路。";
+        guideBody = "去「边玩边学」看看分支定界法如何保证每次都找到最短路。";
       } else if (diff <= 4) {
         guideTag = "👏 接近最短解";
         guideTitle = `只比最短解（${number(bfsSteps)} 步）多 ${number(diff)} 步`;
-        guideBody = "去「边玩边学」用 BFS 队列找到最短路径。";
+        guideBody = "去「边玩边学」用分支定界法队列找到最短路径。";
       } else {
         guideTag = "🧭 成功通关";
         guideTitle = `走了 ${number(userSteps)} 步（最短 ${number(bfsSteps)} 步）`;
-        guideBody = "绕路很像 DFS，去「边玩边学」对比 DFS 与 BFS 的区别。";
+        guideBody = "绕路很像回溯法，去「边玩边学」对比回溯法与分支定界法的区别。";
       }
     } else if (userSteps === null) {
       guideTag = "🤖 自动通关";
       guideTitle = "想亲手演练一遍算法吗？";
-      guideBody = "去「边玩边学」一步步体验 DFS 与 BFS。";
+      guideBody = "去「边玩边学」一步步体验回溯法与分支定界法。";
     }
 
     const targetHash = "#lesson/model";

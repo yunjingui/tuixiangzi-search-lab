@@ -572,7 +572,7 @@ function maybeShowEntryPrompt(): void {
 
   const body = qh("div", { class: "entry-prompt" },
     qh("div", { class: "entry-intro" },
-      qh("p", { class: "entry-prompt-lead" }, "欢迎来到「推箱子」交互小游戏！推动能量箱进入全部发光目标格即可通关，同时直观体验 DFS 与 BFS 两种经典搜索算法。"),
+      qh("p", { class: "entry-prompt-lead" }, "欢迎来到「推箱子」交互小游戏！推动能量箱进入全部发光目标格即可通关，同时直观体验回溯法与分支定界法两种经典算法。"),
       qh("div", { class: "entry-rules" },
         qh("span", null, "⌨️ 方向键 / WASD 推箱"),
         qh("span", null, "🧊 支持 3D / 2D 视角"),
@@ -582,7 +582,7 @@ function maybeShowEntryPrompt(): void {
         qh("span", { class: "entry-mode-badge" }, "推荐新手"),
         qh("span", { class: "entry-mode-icon", "aria-hidden": "true" }, "🎓"),
         qh("strong", null, "边玩边学"),
-        qh("p", null, "从推箱局面出发，亲手体验 DFS、BFS 与多箱拓展"),
+        qh("p", null, "从问题建模出发，亲手体验回溯法、分支定界法与多箱拓展"),
       ], () => pick("lesson"), "entry-mode-card entry-mode-card--lesson"),
       qButton([
         qh("span", { class: "entry-mode-badge entry-mode-badge--alt" }, "自由闯关"),

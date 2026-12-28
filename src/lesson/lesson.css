@@ -101,6 +101,9 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
+.ls-substeps--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
 .ls-substep {
   display: flex;
   justify-content: space-between;
@@ -2037,5 +2040,107 @@ body.ls-tree-fs-open {
   border-color: var(--yellow) !important;
   background: rgba(250, 189, 47, 0.16) !important;
   box-shadow: 0 0 0 1px var(--yellow);
+}
+
+/* 第 1 课新增：先自由试玩→实时状态链 + 为何能建图三要素 + 动静变化观察器 */
+.ls-live-graph-box {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg0-h);
+  border: 1px solid var(--bg2);
+}
+.ls-live-graph-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ls-live-graph-head strong { font-size: 0.82rem; color: var(--fg0); }
+.ls-live-graph-head span {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--aqua);
+}
+.ls-live-graph-chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ls-chain-node {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 5px 7px;
+  border-radius: var(--radius-xs);
+  background: var(--bg0-s);
+  border: 1px solid var(--bg2);
+}
+.ls-chain-node.is-cur {
+  border-color: var(--yellow);
+  background: rgba(250, 189, 47, 0.12);
+}
+.ls-chain-node small {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--fg3);
+}
+.ls-chain-node.is-cur small { color: var(--yellow); font-weight: 700; }
+.ls-chain-edge {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--blue);
+  font-weight: 700;
+}
+.ls-chain-edge i { font-style: normal; color: var(--fg4); font-size: 0.85rem; line-height: 1; }
+.ls-live-graph-tip { font-size: 0.76rem; color: var(--yellow); }
+
+.ls-why-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ls-why-item {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg0-h);
+  border: 1px solid var(--bg2);
+}
+.ls-why-item strong { font-size: 0.8rem; color: var(--yellow); }
+.ls-why-item p { margin: 0; font-size: 0.76rem; line-height: 1.5; color: var(--fg3); }
+
+.ls-change-meter {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ls-meter-pill {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg0-h);
+  border: 1px solid var(--bg2);
+}
+.ls-meter-pill small { font-size: 0.72rem; color: var(--fg4); }
+.ls-meter-pill strong { font-family: var(--font-mono); font-size: 0.82rem; color: var(--fg0); }
+.ls-meter-pill.is-static { border-color: var(--bg3); }
+.ls-meter-pill.is-static strong { color: var(--aqua); }
+.ls-meter-pill.is-dyn { border-color: var(--yellow-dim); background: rgba(250, 189, 47, 0.08); }
+.ls-meter-pill.is-dyn strong { color: var(--yellow); }
+
+@media (max-width: 960px) {
+  .ls-substeps--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ls-why-grid, .ls-change-meter { grid-template-columns: 1fr; }
 }
 

@@ -108,7 +108,7 @@ export class BoardSearchTree {
     });
 
     const toolbar = h("div", { class: "bt-toolbar" },
-      h("span", { class: "bt-toolbar-title" }, isDfs ? "🌳 DFS 搜索树" : "🌳 BFS 搜索树"),
+      h("span", { class: "bt-toolbar-title" }, isDfs ? "🌳 回溯法搜索树" : "🌳 分支定界法搜索树"),
       h("div", { class: "bt-zoom-group", role: "group", "aria-label": "视图缩放与全屏" },
         ...(
           [
@@ -235,7 +235,7 @@ export class BoardSearchTree {
   /** 解法回放期间原地平滑切换金色节点与连线高亮，完全不重建 DOM、不触发布局跳动。 */
   private patchSolutionHighlight(solAnimKeys: ReadonlySet<string>, solTipKey: string | null): void {
     const isDfs = this.mode === "dfs";
-    const routeLabel = isDfs ? "DFS路线" : "最短路";
+    const routeLabel = isDfs ? "回溯路线" : "最短路";
 
     for (const el of this.canvas.querySelectorAll<HTMLElement>(".bt-node")) {
       const k = el.dataset.key ?? "";
@@ -655,9 +655,9 @@ export class BoardSearchTree {
                         ? (isDfs ? "栈内" : "排队")
                         : (isDfs ? "已回溯" : "已展");
       const statusText = isSolTip
-        ? `● ${isDfs ? "DFS路线" : "最短路"} 第${node.depth}步`
+        ? `● ${isDfs ? "回溯路线" : "最短路"} 第${node.depth}步`
         : isSolLit
-          ? `✓ ${isDfs ? "DFS路线" : "最短路"} 第${node.depth}步`
+          ? `✓ ${isDfs ? "回溯路线" : "最短路"} 第${node.depth}步`
           : baseStatus;
 
       const arrivalText = node.dir
